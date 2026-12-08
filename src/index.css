@@ -294,3 +294,81 @@ footer {
     display: none;
   }
 }
+
+/* Add Task Section */
+
+.add-task-section {
+  background: white;
+  border: 1px solid #e9edf4;
+  border-radius: 14px;
+  padding: 25px;
+  margin-bottom: 25px;
+}
+
+.add-task-section .section-heading h2 {
+  margin-bottom: 20px;
+}
+
+.task-form {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.task-form input,
+.task-form select {
+  min-width: 0;
+  padding: 13px 14px;
+  border: 1px solid #e1e5ee;
+  border-radius: 9px;
+  outline: none;
+  font-family: inherit;
+  font-size: 13px;
+  background: #fff;
+  color: #202638;
+}
+
+.task-form input {
+  flex: 1;
+}
+
+.task-form input:focus,
+.task-form select:focus {
+  border-color: #6758e8;
+  box-shadow: 0 0 0 3px rgba(103, 88, 232, 0.1);
+}
+
+.task-form button {
+  border: none;
+  border-radius: 9px;
+  padding: 13px 20px;
+  background: #6758e8;
+  color: white;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.task-form button:hover {
+  background: #5142d0;
+}
+
+.empty-message {
+  color: #9299aa;
+  font-size: 14px;
+  padding: 20px 0;
+}
+
+@media (max-width: 600px) {
+  .task-form {
+    flex-direction: column;
+  }
+
+  .task-form input,
+  .task-form select,
+  .task-form button {
+    width: 100%;
+  }
+}
