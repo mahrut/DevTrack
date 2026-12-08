@@ -404,3 +404,82 @@ footer {
     flex-shrink: 0;
   }
 }
+
+/* Edit Task Feature */
+
+.edit-button {
+  border: 1px solid #e1e5ee;
+  background: #f5f4ff;
+  color: #6758e8;
+  border-radius: 8px;
+  padding: 8px 13px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.edit-button:hover {
+  background: #6758e8;
+  color: white;
+}
+
+.edit-task-form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+.edit-task-form input,
+.edit-task-form select {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #e1e5ee;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.edit-task-form input {
+  flex: 1;
+}
+
+.edit-task-form input:focus,
+.edit-task-form select:focus {
+  border-color: #6758e8;
+}
+
+.save-button,
+.cancel-button {
+  padding: 9px 13px;
+  border: none;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.save-button {
+  background: #6758e8;
+  color: white;
+}
+
+.cancel-button {
+  background: #edf0f5;
+  color: #606879;
+}
+
+@media (max-width: 600px) {
+  .edit-task-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .edit-task-form input,
+  .edit-task-form select {
+    width: 100%;
+  }
+}

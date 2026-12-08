@@ -27,7 +27,12 @@ function App() {
   const [taskTitle, setTaskTitle] = useState('');
   const [taskCategory, setTaskCategory] = useState('Development');
 
-  // Calculate task statistics
+  // Edit task states
+  const [editingTaskId, setEditingTaskId] = useState(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editCategory, setEditCategory] = useState('Development');
+
+  // Calculate statistics
   const completed = tasks.filter((task) => task.done).length;
   const remaining = tasks.length - completed;
 
@@ -55,10 +60,50 @@ function App() {
     setTasks((previousTasks) =>
       previousTasks.filter((task) => task.id !== taskId)
     );
+
+    if (editingTaskId === taskId) {
+      cancelEdit();
+    }
+  };
+
+  // Start editing a task
+  const startEdit = (task) => {
+    setEditingTaskId(task.id);
+    setEditTitle(task.title);
+    setEditCategory(task.category);
+  };
+
+  // Save edited task
+  const saveEdit = (event) => {
+    event.preventDefault();
+
+    if (!editTitle.trim()) return;
+
+    setTasks((previousTasks) =>
+      previousTasks.map((task) =>
+        task.id === editingTaskId
+          ? {
+              ...task,
+              title: editTitle.trim(),
+              category: editCategory,
+            }
+          : task
+      )
+    );
+
+    cancelEdit();
+  };
+
+  // Cancel editing
+  const cancelEdit = () => {
+    setEditingTaskId(null);
+    setEditTitle('');
+    setEditCategory('Development');
   };
 
   return (
     <div className="app">
+
       {/* Sidebar */}
       <aside className="sidebar">
         <h2 className="logo">
@@ -155,6 +200,7 @@ function App() {
               onChange={(event) => setTaskTitle(event.target.value)}
               maxLength={100}
               aria-label="Task title"
+              required
             />
 
             <select
@@ -195,46 +241,114 @@ function App() {
 
               <article className="task-item" key={task.id}>
 
-                <div
-                  className={`task-check ${
-                    task.done ? 'checked' : ''
-                  }`}
-                >
-                  {task.done ? '✓' : ''}
-                </div>
+                {editingTaskId === task.id ? (
 
-                <div className="task-info">
-
-                  <h3
-                    className={
-                      task.done ? 'completed-task' : ''
-                    }
+                  /* Edit Form */
+                  <form
+                    className="edit-task-form"
+                    onSubmit={saveEdit}
                   >
-                    {task.title}
-                  </h3>
 
-                  <span>{task.category}</span>
+                    <input
+                      type="text"
+                      value={editTitle}
+                      onChange={(event) =>
+                        setEditTitle(event.target.value)
+                      }
+                      placeholder="Enter task title"
+                      maxLength={100}
+                      required
+                      aria-label="Edit task title"
+                      autoFocus
+                    />
 
-                </div>
+                    <select
+                      value={editCategory}
+                      onChange={(event) =>
+                        setEditCategory(event.target.value)
+                      }
+                      aria-label="Edit task category"
+                    >
+                      <option value="Development">Development</option>
+                      <option value="Learning">Learning</option>
+                      <option value="Practice">Practice</option>
+                      <option value="Personal">Personal</option>
+                    </select>
 
-                <span
-                  className={`status ${
-                    task.done ? 'finished' : 'pending'
-                  }`}
-                >
-                  {task.done ? 'Completed' : 'In progress'}
-                </span>
+                    <button
+                      type="submit"
+                      className="save-button"
+                    >
+                      Save
+                    </button>
 
-                {/* Delete Button */}
-                <button
-                  className="delete-button"
-                  onClick={() => deleteTask(task.id)}
-                  aria-label={`Delete ${task.title}`}
-                  title="Delete task"
-                  type="button"
-                >
-                  ×
-                </button>
+                    <button
+                      type="button"
+                      className="cancel-button"
+                      onClick={cancelEdit}
+                    >
+                      Cancel
+                    </button>
+
+                  </form>
+
+                ) : (
+
+                  /* Normal Task Display */
+                  <>
+                    <div
+                      className={`task-check ${
+                        task.done ? 'checked' : ''
+                      }`}
+                    >
+                      {task.done ? '✓' : ''}
+                    </div>
+
+                    <div className="task-info">
+
+                      <h3
+                        className={
+                          task.done ? 'completed-task' : ''
+                        }
+                      >
+                        {task.title}
+                      </h3>
+
+                      <span>{task.category}</span>
+
+                    </div>
+
+                    <span
+                      className={`status ${
+                        task.done ? 'finished' : 'pending'
+                      }`}
+                    >
+                      {task.done ? 'Completed' : 'In progress'}
+                    </span>
+
+                    <button
+                      type="button"
+                      className="edit-button"
+                      onClick={() => startEdit(task)}
+                      aria-label={`Edit ${task.title}`}
+                      title="Edit task"
+                    >
+                      Edit
+                    </button>
+
+                    <button
+                      type="button"
+                      className="delete-button"
+                      onClick={() => deleteTask(task.id)}
+                      aria-label={`Delete ${task.title}`}
+                      title="Delete task"
+                    >
+                      ×
+                    </button>
+
+                  </>
+
+                )}
 
               </article>
 
