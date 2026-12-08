@@ -372,3 +372,35 @@ footer {
     width: 100%;
   }
 }
+
+/* Delete Task Button */
+
+.delete-button {
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 8px;
+  background: #fff0f0;
+  color: #dc4545;
+  font-size: 23px;
+  line-height: 1;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.delete-button:hover {
+  background: #dc4545;
+  color: white;
+  transform: scale(1.05);
+}
+
+.delete-button:focus-visible {
+  outline: 2px solid #dc4545;
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .delete-button {
+    flex-shrink: 0;
+  }
+}
