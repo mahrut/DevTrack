@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import './index.css';
 
 const STORAGE_KEY = 'devtrack-tasks';
@@ -36,24 +36,24 @@ function App() {
     try {
       const savedTasks = localStorage.getItem(STORAGE_KEY);
 
-      if (savedTasks === null) {
-        return INITIAL_TASKS;
-      }
+      if (savedTasks === null) return INITIAL_TASKS;
 
       const parsedTasks = JSON.parse(savedTasks);
 
-      if (!Array.isArray(parsedTasks)) {
-        return INITIAL_TASKS;
-      }
+      if (!Array.isArray(parsedTasks)) return INITIAL_TASKS;
 
       return parsedTasks.map((task) => ({
         ...task,
         priority: PRIORITIES.includes(task.priority)
           ? task.priority
           : 'Medium',
+        category: CATEGORIES.includes(task.category)
+          ? task.category
+          : 'Development',
+        done: Boolean(task.done),
       }));
     } catch (error) {
-      console.error('Failed to load saved tasks:', error);
+      console.error('Failed to load tasks:', error);
       return INITIAL_TASKS;
     }
   });
@@ -73,7 +73,7 @@ function App() {
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
 
-  // Save tasks whenever the task list changes.
+  // Save tasks in LocalStorage
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
@@ -82,61 +82,108 @@ function App() {
     }
   }, [tasks]);
 
+  // General task statistics
+  const totalTasks = tasks.length;
   const completed = tasks.filter((task) => task.done).length;
-  const remaining = tasks.length - completed;
+  const remaining = totalTasks - completed;
 
   const completionRate =
-    tasks.length === 0
-      ? 0
-      : Math.round((completed / tasks.length) * 100);
+    totalTasks === 0 ? 0 : Math.round((completed / totalTasks) * 100);
 
-  // Apply all active filters together.
-  const filteredTasks = tasks.filter((task) => {
-    const matchesSearch = task.title
-      .toLowerCase()
-      .includes(searchTerm.trim().toLowerCase());
+  // Version 1.7: Filter tasks using search and selected filters
+  const filteredTasks = useMemo(() => {
+    const normalizedSearch = searchTerm.trim().toLowerCase();
 
-    const matchesCategory =
-      categoryFilter === 'All' || task.category === categoryFilter;
+    return tasks.filter((task) => {
+      const matchesSearch = task.title
+        .toLowerCase()
+        .includes(normalizedSearch);
 
-    const matchesPriority =
-      priorityFilter === 'All' ||
-      (task.priority || 'Medium') === priorityFilter;
+      const matchesCategory =
+        categoryFilter === 'All' || task.category === categoryFilter;
 
-    const matchesStatus =
-      statusFilter === 'All' ||
-      (statusFilter === 'Completed' && task.done) ||
-      (statusFilter === 'In progress' && !task.done);
+      const matchesPriority =
+        priorityFilter === 'All' || task.priority === priorityFilter;
 
-    return (
-      matchesSearch &&
-      matchesCategory &&
-      matchesPriority &&
-      matchesStatus
-    );
-  });
+      const matchesStatus =
+        statusFilter === 'All' ||
+        (statusFilter === 'Completed' && task.done) ||
+        (statusFilter === 'In progress' && !task.done);
 
-  const clearFilters = () => {
+      return (
+        matchesSearch &&
+        matchesCategory &&
+        matchesPriority &&
+        matchesStatus
+      );
+    });
+  }, [tasks, searchTerm, categoryFilter, priorityFilter, statusFilter]);
+
+  const resetFilters = () => {
     setSearchTerm('');
     setCategoryFilter('All');
     setPriorityFilter('All');
     setStatusFilter('All');
   };
 
-  const hasActiveFilters =
-    searchTerm.trim() !== '' ||
-    categoryFilter !== 'All' ||
-    priorityFilter !== 'All' ||
-    statusFilter !== 'All';
+  // Version 1.8: Priority analytics
+  const priorityStats = PRIORITIES.map((priority) => {
+    const total = tasks.filter(
+      (task) => task.priority === priority
+    ).length;
 
+    const completedCount = tasks.filter(
+      (task) => task.priority === priority && task.done
+    ).length;
+
+    return {
+      name: priority,
+      total,
+      completed: completedCount,
+      remaining: total - completedCount,
+      percentage:
+        totalTasks === 0 ? 0 : Math.round((total / totalTasks) * 100),
+    };
+  });
+
+  // Version 1.8: Category analytics
+  const categoryStats = CATEGORIES.map((category) => {
+    const total = tasks.filter(
+      (task) => task.category === category
+    ).length;
+
+    const completedCount = tasks.filter(
+      (task) => task.category === category && task.done
+    ).length;
+
+    return {
+      name: category,
+      total,
+      completed: completedCount,
+      remaining: total - completedCount,
+      percentage:
+        totalTasks === 0 ? 0 : Math.round((total / totalTasks) * 100),
+    };
+  }).filter((category) => category.total > 0);
+
+  const highPriorityRemaining = tasks.filter(
+    (task) => task.priority === 'High' && !task.done
+  ).length;
+
+  const mediumPriorityRemaining = tasks.filter(
+    (task) => task.priority === 'Medium' && !task.done
+  ).length;
+
+  const lowPriorityRemaining = tasks.filter(
+    (task) => task.priority === 'Low' && !task.done
+  ).length;
+
+  // Add task
   const addTask = (event) => {
     event.preventDefault();
 
     const trimmedTitle = taskTitle.trim();
-
-    if (!trimmedTitle) {
-      return;
-    }
+    if (!trimmedTitle) return;
 
     const newTask = {
       id: Date.now(),
@@ -152,6 +199,7 @@ function App() {
     setTaskPriority('Medium');
   };
 
+  // Delete task
   const deleteTask = (taskId) => {
     setTasks((currentTasks) =>
       currentTasks.filter((task) => task.id !== taskId)
@@ -162,6 +210,7 @@ function App() {
     }
   };
 
+  // Toggle task completion
   const toggleTask = (taskId) => {
     setTasks((currentTasks) =>
       currentTasks.map((task) =>
@@ -172,15 +221,15 @@ function App() {
     );
   };
 
+  // Start editing
   const startEdit = (task) => {
     setEditingTaskId(task.id);
     setEditTitle(task.title);
     setEditCategory(task.category);
-    setEditPriority(
-      PRIORITIES.includes(task.priority) ? task.priority : 'Medium'
-    );
+    setEditPriority(task.priority || 'Medium');
   };
 
+  // Cancel editing
   const cancelEdit = () => {
     setEditingTaskId(null);
     setEditTitle('');
@@ -188,14 +237,12 @@ function App() {
     setEditPriority('Medium');
   };
 
+  // Save edited task
   const saveEdit = (event) => {
     event.preventDefault();
 
     const trimmedTitle = editTitle.trim();
-
-    if (!trimmedTitle) {
-      return;
-    }
+    if (!trimmedTitle) return;
 
     setTasks((currentTasks) =>
       currentTasks.map((task) =>
@@ -232,6 +279,11 @@ function App() {
             My Tasks
           </a>
 
+          <a href="#analytics" className="nav-link">
+            <span>▥</span>
+            Analytics
+          </a>
+
           <a href="#progress" className="nav-link">
             <span>◷</span>
             Progress
@@ -240,7 +292,7 @@ function App() {
 
         <div className="sidebar-footer">
           <p>Stay focused. Keep building.</p>
-          <span>DevTrack v1.7</span>
+          <span>DevTrack v1.8</span>
         </div>
       </aside>
 
@@ -258,17 +310,18 @@ function App() {
             <p className="welcome-label">YOUR WORKSPACE</p>
             <h2>Welcome back, Developer!</h2>
             <p>
-              Organize your work, focus on priorities, and make progress.
+              Organize your work, understand your progress, and keep improving.
             </p>
           </div>
           <div className="welcome-icon">✦</div>
         </section>
 
+        {/* Overview statistics */}
         <section className="stats-grid" aria-label="Task statistics">
           <article className="stat-card">
             <div className="stat-icon total-icon">▤</div>
             <p>Total Tasks</p>
-            <h2>{tasks.length}</h2>
+            <h2>{totalTasks}</h2>
             <span>All your tasks</span>
           </article>
 
@@ -287,6 +340,151 @@ function App() {
           </article>
         </section>
 
+        {/* Version 1.8: Dashboard analytics */}
+        <section className="analytics-section" id="analytics">
+          <div className="section-heading">
+            <div>
+              <h2>Dashboard Analytics</h2>
+              <p>Understand your productivity at a glance.</p>
+            </div>
+          </div>
+
+          <div className="analytics-summary-grid">
+            <article className="analytics-card">
+              <div className="analytics-card-heading">
+                <span>Completion Rate</span>
+                <span className="analytics-icon">◔</span>
+              </div>
+              <h3>{completionRate}%</h3>
+              <div className="analytics-progress-track">
+                <div
+                  className="analytics-progress-fill"
+                  style={{ width: `${completionRate}%` }}
+                />
+              </div>
+              <p>
+                {completed} completed out of {totalTasks} tasks
+              </p>
+            </article>
+
+            <article className="analytics-card">
+              <div className="analytics-card-heading">
+                <span>High Priority Pending</span>
+                <span className="analytics-icon">!</span>
+              </div>
+              <h3>{highPriorityRemaining}</h3>
+              <p>High-priority tasks still needing attention.</p>
+            </article>
+
+            <article className="analytics-card">
+              <div className="analytics-card-heading">
+                <span>Productivity Status</span>
+                <span className="analytics-icon">↗</span>
+              </div>
+              <h3>
+                {totalTasks === 0
+                  ? 'No data'
+                  : completionRate === 100
+                    ? 'Excellent'
+                    : completionRate >= 70
+                      ? 'Great'
+                      : completionRate >= 40
+                        ? 'Making progress'
+                        : 'Getting started'}
+              </h3>
+              <p>Based on your current task completion rate.</p>
+            </article>
+          </div>
+
+          <div className="analytics-details-grid">
+            <article className="analytics-panel">
+              <div className="analytics-panel-heading">
+                <h3>Priority Breakdown</h3>
+                <span>Tasks by priority</span>
+              </div>
+
+              {priorityStats.map((item) => (
+                <div className="breakdown-item" key={item.name}>
+                  <div className="breakdown-label">
+                    <span
+                      className={`priority-dot priority-dot-${item.name.toLowerCase()}`}
+                    />
+                    <span>{item.name}</span>
+                    <strong>{item.total}</strong>
+                  </div>
+
+                  <div className="breakdown-track">
+                    <div
+                      className={`breakdown-fill breakdown-${item.name.toLowerCase()}`}
+                      style={{ width: `${item.percentage}%` }}
+                    />
+                  </div>
+
+                  <p className="breakdown-caption">
+                    {item.completed} completed · {item.remaining} remaining
+                  </p>
+                </div>
+              ))}
+            </article>
+
+            <article className="analytics-panel">
+              <div className="analytics-panel-heading">
+                <h3>Category Breakdown</h3>
+                <span>Tasks by category</span>
+              </div>
+
+              {categoryStats.length === 0 ? (
+                <p className="analytics-empty">No category data available yet.</p>
+              ) : (
+                categoryStats.map((item) => (
+                  <div className="breakdown-item" key={item.name}>
+                    <div className="breakdown-label">
+                      <span>{item.name}</span>
+                      <strong>{item.total}</strong>
+                    </div>
+
+                    <div className="breakdown-track">
+                      <div
+                        className="breakdown-fill breakdown-category"
+                        style={{ width: `${item.percentage}%` }}
+                      />
+                    </div>
+
+                    <p className="breakdown-caption">
+                      {item.completed} completed · {item.remaining} remaining
+                    </p>
+                  </div>
+                ))
+              )}
+            </article>
+          </div>
+
+          <article className="analytics-panel priority-insights">
+            <div className="analytics-panel-heading">
+              <h3>Outstanding Tasks</h3>
+              <span>Remaining tasks by priority</span>
+            </div>
+
+            <div className="outstanding-grid">
+              <div className="outstanding-item outstanding-high">
+                <span>High</span>
+                <strong>{highPriorityRemaining}</strong>
+              </div>
+
+              <div className="outstanding-item outstanding-medium">
+                <span>Medium</span>
+                <strong>{mediumPriorityRemaining}</strong>
+              </div>
+
+              <div className="outstanding-item outstanding-low">
+                <span>Low</span>
+                <strong>{lowPriorityRemaining}</strong>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        {/* Add task */}
         <section className="add-task-section">
           <div className="section-heading">
             <div>
@@ -335,103 +533,85 @@ function App() {
           </form>
         </section>
 
+        {/* Version 1.7: Search and filters */}
         <section className="tasks-section" id="tasks">
           <div className="section-heading">
             <div>
               <h2>My Tasks</h2>
-              <p>Manage and organize your development activities.</p>
+              <p>Search, filter, and manage your development activities.</p>
             </div>
             <span className="task-count">
-              {filteredTasks.length} of {tasks.length} tasks
+              {filteredTasks.length} of {totalTasks} tasks
             </span>
           </div>
 
-          {/* Version 1.7: Search and filter controls */}
           <div className="task-filters">
-            <div className="search-box">
-              <span className="search-icon" aria-hidden="true">
-                ⌕
-              </span>
-              <input
-                type="search"
-                value={searchTerm}
-                onChange={(event) => setSearchTerm(event.target.value)}
-                placeholder="Search tasks by title..."
-                aria-label="Search tasks by title"
-              />
-            </div>
+            <input
+              type="search"
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              placeholder="Search tasks by title..."
+              aria-label="Search tasks"
+              className="task-search-input"
+            />
 
-            <div className="filter-controls">
-              <select
-                value={categoryFilter}
-                onChange={(event) => setCategoryFilter(event.target.value)}
-                aria-label="Filter by category"
-              >
-                <option value="All">All Categories</option>
-                {CATEGORIES.map((category) => (
-                  <option key={category} value={category}>
-                    {category}
-                  </option>
-                ))}
-              </select>
+            <select
+              value={categoryFilter}
+              onChange={(event) => setCategoryFilter(event.target.value)}
+              aria-label="Filter by category"
+            >
+              <option value="All">All Categories</option>
+              {CATEGORIES.map((category) => (
+                <option key={category} value={category}>
+                  {category}
+                </option>
+              ))}
+            </select>
 
-              <select
-                value={priorityFilter}
-                onChange={(event) => setPriorityFilter(event.target.value)}
-                aria-label="Filter by priority"
-              >
-                <option value="All">All Priorities</option>
-                {PRIORITIES.map((priority) => (
-                  <option key={priority} value={priority}>
-                    {priority} Priority
-                  </option>
-                ))}
-              </select>
+            <select
+              value={priorityFilter}
+              onChange={(event) => setPriorityFilter(event.target.value)}
+              aria-label="Filter by priority"
+            >
+              <option value="All">All Priorities</option>
+              {PRIORITIES.map((priority) => (
+                <option key={priority} value={priority}>
+                  {priority}
+                </option>
+              ))}
+            </select>
 
-              <select
-                value={statusFilter}
-                onChange={(event) => setStatusFilter(event.target.value)}
-                aria-label="Filter by completion status"
-              >
-                <option value="All">All Statuses</option>
-                <option value="Completed">Completed</option>
-                <option value="In progress">In progress</option>
-              </select>
+            <select
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+              aria-label="Filter by completion status"
+            >
+              <option value="All">All Statuses</option>
+              <option value="Completed">Completed</option>
+              <option value="In progress">In progress</option>
+            </select>
 
-              <button
-                type="button"
-                className="clear-filters-button"
-                onClick={clearFilters}
-                disabled={!hasActiveFilters}
-              >
-                Clear filters
-              </button>
-            </div>
-
-            <p className="filter-summary" aria-live="polite">
-              Showing {filteredTasks.length} of {tasks.length} tasks
-              {hasActiveFilters ? ' matching your filters' : ''}
-            </p>
+            <button
+              type="button"
+              className="reset-filters-button"
+              onClick={resetFilters}
+            >
+              Reset
+            </button>
           </div>
 
           <div className="task-list">
-            {tasks.length === 0 ? (
-              <div className="empty-state">
-                <div className="empty-icon">✓</div>
-                <h3>No tasks yet</h3>
-                <p>Add your first task to get started.</p>
-              </div>
-            ) : filteredTasks.length === 0 ? (
+            {filteredTasks.length === 0 ? (
               <div className="empty-state">
                 <div className="empty-icon">⌕</div>
                 <h3>No matching tasks</h3>
-                <p>Try changing your search or filters.</p>
+                <p>Try another search term or change your filters.</p>
                 <button
                   type="button"
-                  className="clear-filters-button empty-clear-button"
-                  onClick={clearFilters}
+                  className="reset-filters-button"
+                  onClick={resetFilters}
                 >
-                  Clear filters
+                  Clear search and filters
                 </button>
               </div>
             ) : (
@@ -501,7 +681,6 @@ function App() {
                             : `Mark ${task.title} as completed`
                         }
                         aria-pressed={task.done}
-                        title="Toggle task completion"
                       >
                         {task.done ? '✓' : ''}
                       </button>
@@ -516,11 +695,9 @@ function App() {
                       </div>
 
                       <span
-                        className={`priority-badge priority-${(
-                          task.priority || 'Medium'
-                        ).toLowerCase()}`}
+                        className={`priority-badge priority-${task.priority.toLowerCase()}`}
                       >
-                        {task.priority || 'Medium'}
+                        {task.priority}
                       </span>
 
                       <span
@@ -537,7 +714,6 @@ function App() {
                           className="edit-button"
                           onClick={() => startEdit(task)}
                           aria-label={`Edit ${task.title}`}
-                          title="Edit task"
                         >
                           Edit
                         </button>
@@ -547,7 +723,6 @@ function App() {
                           className="delete-button"
                           onClick={() => deleteTask(task.id)}
                           aria-label={`Delete ${task.title}`}
-                          title="Delete task"
                         >
                           ×
                         </button>
@@ -560,15 +735,14 @@ function App() {
           </div>
         </section>
 
+        {/* Progress */}
         <section className="progress-section" id="progress">
           <div className="section-heading">
             <div>
               <h2>Your Progress</h2>
               <p>Track how much of your work is complete.</p>
             </div>
-            <strong className="progress-percentage">
-              {completionRate}%
-            </strong>
+            <strong className="progress-percentage">{completionRate}%</strong>
           </div>
 
           <div
@@ -586,12 +760,13 @@ function App() {
           </div>
 
           <p className="progress-description">
-            {completed} of {tasks.length} tasks completed
+            {completed} of {totalTasks} tasks completed
           </p>
         </section>
 
         <footer className="app-footer">
           <p>DevTrack — Build consistently. Improve every day.</p>
+          <span>Version 1.8</span>
         </footer>
       </main>
     </div>
