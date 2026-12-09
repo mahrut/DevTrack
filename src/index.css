@@ -483,3 +483,146 @@ footer {
     width: 100%;
   }
 }
+
+
+/* Version 1.6 - Task Priority Management */
+
+.priority-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 11px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.priority-high {
+  color: #c0392b;
+  background: #fdebea;
+}
+
+.priority-medium {
+  color: #a66b13;
+  background: #fff2d9;
+}
+
+.priority-low {
+  color: #218653;
+  background: #e5f6ec;
+}
+
+/* Keep task content and priority labels aligned */
+.task-details {
+  min-width: 0;
+  flex: 1;
+}
+
+.task-details h3 {
+  overflow-wrap: anywhere;
+}
+
+.task-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Editing task details */
+.edit-task-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+}
+
+.edit-task-form input,
+.edit-task-form select {
+  min-width: 130px;
+  flex: 1;
+  padding: 10px 12px;
+  border: 1px solid #dedee8;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.edit-task-form input:focus,
+.edit-task-form select:focus {
+  border-color: #7662d8;
+  box-shadow: 0 0 0 3px rgba(118, 98, 216, 0.12);
+}
+
+.edit-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.save-button,
+.cancel-button {
+  border: none;
+  border-radius: 7px;
+  padding: 9px 13px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.save-button {
+  color: #fff;
+  background: #6754c8;
+}
+
+.save-button:hover {
+  background: #5542b5;
+}
+
+.cancel-button {
+  color: #555;
+  background: #eeeeF3;
+}
+
+.cancel-button:hover {
+  background: #e1e1e9;
+}
+
+/* Responsive layout for task priority labels */
+@media (max-width: 700px) {
+  .task-item {
+    flex-wrap: wrap;
+  }
+
+  .task-details {
+    flex-basis: calc(100% - 55px);
+  }
+
+  .priority-badge {
+    margin-left: 45px;
+  }
+
+  .task-status {
+    display: none;
+  }
+
+  .task-actions {
+    margin-left: auto;
+  }
+
+  .edit-task-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .edit-task-form input,
+  .edit-task-form select {
+    width: 100%;
+  }
+}
+

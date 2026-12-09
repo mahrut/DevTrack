@@ -2,38 +2,57 @@
 import { useEffect, useState } from 'react';
 import './index.css';
 
+const STORAGE_KEY = 'devtrack-tasks';
+
 const INITIAL_TASKS = [
   {
     id: 1,
     title: 'Complete React fundamentals',
     category: 'Learning',
+    priority: 'High',
     done: true,
   },
   {
     id: 2,
     title: 'Build a personal portfolio',
     category: 'Development',
+    priority: 'High',
     done: false,
   },
   {
     id: 3,
     title: 'Practice JavaScript problems',
     category: 'Practice',
+    priority: 'Medium',
     done: false,
   },
 ];
 
-const STORAGE_KEY = 'devtrack-tasks';
+const PRIORITIES = ['High', 'Medium', 'Low'];
+const CATEGORIES = ['Development', 'Learning', 'Practice', 'Personal'];
 
 function App() {
-  // Load tasks from LocalStorage when the application starts
+  // Load saved tasks and support tasks created in earlier versions.
   const [tasks, setTasks] = useState(() => {
     try {
       const savedTasks = localStorage.getItem(STORAGE_KEY);
 
-      return savedTasks !== null
-        ? JSON.parse(savedTasks)
-        : INITIAL_TASKS;
+      if (savedTasks === null) {
+        return INITIAL_TASKS;
+      }
+
+      const parsedTasks = JSON.parse(savedTasks);
+
+      if (!Array.isArray(parsedTasks)) {
+        return INITIAL_TASKS;
+      }
+
+      return parsedTasks.map((task) => ({
+        ...task,
+        priority: PRIORITIES.includes(task.priority)
+          ? task.priority
+          : 'Medium',
+      }));
     } catch (error) {
       console.error('Failed to load saved tasks:', error);
       return INITIAL_TASKS;
@@ -42,13 +61,14 @@ function App() {
 
   const [taskTitle, setTaskTitle] = useState('');
   const [taskCategory, setTaskCategory] = useState('Development');
+  const [taskPriority, setTaskPriority] = useState('Medium');
 
-  // Editing states
   const [editingTaskId, setEditingTaskId] = useState(null);
   const [editTitle, setEditTitle] = useState('');
   const [editCategory, setEditCategory] = useState('Development');
+  const [editPriority, setEditPriority] = useState('Medium');
 
-  // Save tasks whenever the task list changes
+  // Save tasks whenever the task list changes.
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
@@ -57,7 +77,6 @@ function App() {
     }
   }, [tasks]);
 
-  // Calculate statistics
   const completed = tasks.filter((task) => task.done).length;
   const remaining = tasks.length - completed;
 
@@ -66,29 +85,32 @@ function App() {
       ? 0
       : Math.round((completed / tasks.length) * 100);
 
-  // Add a new task
   const addTask = (event) => {
     event.preventDefault();
 
-    if (!taskTitle.trim()) return;
+    const trimmedTitle = taskTitle.trim();
+
+    if (!trimmedTitle) {
+      return;
+    }
 
     const newTask = {
       id: Date.now(),
-      title: taskTitle.trim(),
+      title: trimmedTitle,
       category: taskCategory,
+      priority: taskPriority,
       done: false,
     };
 
-    setTasks((previousTasks) => [...previousTasks, newTask]);
-
+    setTasks((currentTasks) => [...currentTasks, newTask]);
     setTaskTitle('');
     setTaskCategory('Development');
+    setTaskPriority('Medium');
   };
 
-  // Delete a task
   const deleteTask = (taskId) => {
-    setTasks((previousTasks) =>
-      previousTasks.filter((task) => task.id !== taskId)
+    setTasks((currentTasks) =>
+      currentTasks.filter((task) => task.id !== taskId)
     );
 
     if (editingTaskId === taskId) {
@@ -96,26 +118,49 @@ function App() {
     }
   };
 
-  // Start editing a task
+  const toggleTask = (taskId) => {
+    setTasks((currentTasks) =>
+      currentTasks.map((task) =>
+        task.id === taskId
+          ? { ...task, done: !task.done }
+          : task
+      )
+    );
+  };
+
   const startEdit = (task) => {
     setEditingTaskId(task.id);
     setEditTitle(task.title);
     setEditCategory(task.category);
+    setEditPriority(
+      PRIORITIES.includes(task.priority) ? task.priority : 'Medium'
+    );
   };
 
-  // Save edited task
+  const cancelEdit = () => {
+    setEditingTaskId(null);
+    setEditTitle('');
+    setEditCategory('Development');
+    setEditPriority('Medium');
+  };
+
   const saveEdit = (event) => {
     event.preventDefault();
 
-    if (!editTitle.trim()) return;
+    const trimmedTitle = editTitle.trim();
 
-    setTasks((previousTasks) =>
-      previousTasks.map((task) =>
+    if (!trimmedTitle) {
+      return;
+    }
+
+    setTasks((currentTasks) =>
+      currentTasks.map((task) =>
         task.id === editingTaskId
           ? {
               ...task,
-              title: editTitle.trim(),
+              title: trimmedTitle,
               category: editCategory,
+              priority: editPriority,
             }
           : task
       )
@@ -124,120 +169,281 @@ function App() {
     cancelEdit();
   };
 
-  // Cancel editing
-  const cancelEdit = () => {
-    setEditingTaskId(null);
-    setEditTitle('');
-    setEditCategory('Development');
-  };
-
-  // Mark task as completed or incomplete
-  const toggleTask = (taskId) => {
-    setTasks((previousTasks) =>
-      previousTasks.map((task) =>
-        task.id === taskId
-          ? { ...task, done: !task.done }
-          : task
-      )
-    );
-  };
-
   return (
-    <div className="app">
-
-      {/* Sidebar */}
+    <div className="app-container">
       <aside className="sidebar">
-        <h2 className="logo">
-          DevTrack<span>.</span>
-        </h2>
+        <div className="logo">
+          <div className="logo-icon">D</div>
+          <h2>DevTrack</h2>
+        </div>
 
-        <p className="nav-label">WORKSPACE</p>
+        <nav className="sidebar-nav">
+          <a href="#dashboard" className="nav-link active">
+            <span>▦</span>
+            Dashboard
+          </a>
 
-        <a className="nav-link active" href="#dashboard">
-          Dashboard
-        </a>
+          <a href="#tasks" className="nav-link">
+            <span>✓</span>
+            My Tasks
+          </a>
 
-        <a className="nav-link" href="#tasks">
-          My Tasks
-        </a>
-
-        <a className="nav-link" href="#progress">
-          Progress
-        </a>
+          <a href="#progress" className="nav-link">
+            <span>◷</span>
+            Progress
+          </a>
+        </nav>
 
         <div className="sidebar-footer">
-          Developer Productivity
+          <p>Stay focused. Keep building.</p>
+          <span>DevTrack v1.6</span>
         </div>
       </aside>
 
-      {/* Main Content */}
       <main className="main-content" id="dashboard">
-
-        {/* Header */}
-        <header className="topbar">
+        <header className="top-header">
           <div>
-            <p className="eyebrow">YOUR WORKSPACE</p>
+            <p className="header-subtitle">Developer Productivity</p>
             <h1>Dashboard</h1>
           </div>
-
-          <div className="avatar">D</div>
+          <div className="user-avatar">M</div>
         </header>
 
-        {/* Welcome Section */}
-        <section className="welcome">
+        <section className="welcome-section">
           <div>
-            <p className="eyebrow">WELCOME BACK</p>
-
-            <h2>Make today productive.</h2>
-
-            <p>
-              Stay focused, organize your work,
-              and track your progress.
-            </p>
+            <p className="welcome-label">YOUR WORKSPACE</p>
+            <h2>Welcome back, Developer!</h2>
+            <p>Organize your work, focus on priorities, and make progress.</p>
           </div>
-
           <div className="welcome-icon">✦</div>
         </section>
 
-        {/* Statistics */}
-        <section className="stats-grid" id="progress">
-
+        <section className="stats-grid" aria-label="Task statistics">
           <article className="stat-card">
+            <div className="stat-icon total-icon">▤</div>
             <p>Total Tasks</p>
             <h2>{tasks.length}</h2>
-            <span>Tasks in your workspace</span>
+            <span>All your tasks</span>
           </article>
 
           <article className="stat-card">
+            <div className="stat-icon completed-icon">✓</div>
             <p>Completed</p>
             <h2>{completed}</h2>
-            <span>Successfully finished</span>
+            <span>Tasks finished</span>
           </article>
 
           <article className="stat-card">
+            <div className="stat-icon remaining-icon">◷</div>
             <p>Remaining</p>
             <h2>{remaining}</h2>
-            <span>Tasks to work on</span>
+            <span>Tasks to complete</span>
           </article>
-
         </section>
 
-        {/* Completion Progress */}
-        <section className="progress-section">
-
-          <div className="progress-heading">
+        <section className="add-task-section">
+          <div className="section-heading">
             <div>
-              <p className="eyebrow">YOUR ACHIEVEMENTS</p>
-              <h2>Task Completion</h2>
+              <h2>Add a New Task</h2>
+              <p>Create a task and assign its priority.</p>
             </div>
+          </div>
 
-            <strong>{completionRate}%</strong>
+          <form className="task-form" onSubmit={addTask}>
+            <input
+              type="text"
+              value={taskTitle}
+              onChange={(event) => setTaskTitle(event.target.value)}
+              placeholder="What do you need to work on?"
+              aria-label="Task title"
+              required
+            />
+
+            <select
+              value={taskCategory}
+              onChange={(event) => setTaskCategory(event.target.value)}
+              aria-label="Task category"
+            >
+              {CATEGORIES.map((category) => (
+                <option key={category} value={category}>
+                  {category}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={taskPriority}
+              onChange={(event) => setTaskPriority(event.target.value)}
+              aria-label="Task priority"
+            >
+              {PRIORITIES.map((priority) => (
+                <option key={priority} value={priority}>
+                  {priority} Priority
+                </option>
+              ))}
+            </select>
+
+            <button type="submit" className="add-button">
+              + Add Task
+            </button>
+          </form>
+        </section>
+
+        <section className="tasks-section" id="tasks">
+          <div className="section-heading">
+            <div>
+              <h2>My Tasks</h2>
+              <p>Manage your daily development activities.</p>
+            </div>
+            <span className="task-count">{tasks.length} tasks</span>
+          </div>
+
+          <div className="task-list">
+            {tasks.length === 0 ? (
+              <div className="empty-state">
+                <div className="empty-icon">✓</div>
+                <h3>No tasks yet</h3>
+                <p>Add your first task to get started.</p>
+              </div>
+            ) : (
+              tasks.map((task) => (
+                <article className="task-item" key={task.id}>
+                  {editingTaskId === task.id ? (
+                    <form className="edit-task-form" onSubmit={saveEdit}>
+                      <input
+                        type="text"
+                        value={editTitle}
+                        onChange={(event) => setEditTitle(event.target.value)}
+                        aria-label="Edit task title"
+                        required
+                        autoFocus
+                      />
+
+                      <select
+                        value={editCategory}
+                        onChange={(event) =>
+                          setEditCategory(event.target.value)
+                        }
+                        aria-label="Edit task category"
+                      >
+                        {CATEGORIES.map((category) => (
+                          <option key={category} value={category}>
+                            {category}
+                          </option>
+                        ))}
+                      </select>
+
+                      <select
+                        value={editPriority}
+                        onChange={(event) =>
+                          setEditPriority(event.target.value)
+                        }
+                        aria-label="Edit task priority"
+                      >
+                        {PRIORITIES.map((priority) => (
+                          <option key={priority} value={priority}>
+                            {priority} Priority
+                          </option>
+                        ))}
+                      </select>
+
+                      <div className="edit-actions">
+                        <button type="submit" className="save-button">
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          className="cancel-button"
+                          onClick={cancelEdit}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className={`task-check ${task.done ? 'checked' : ''}`}
+                        onClick={() => toggleTask(task.id)}
+                        aria-label={
+                          task.done
+                            ? `Mark ${task.title} as incomplete`
+                            : `Mark ${task.title} as completed`
+                        }
+                        aria-pressed={task.done}
+                        title="Toggle task completion"
+                      >
+                        {task.done ? '✓' : ''}
+                      </button>
+
+                      <div className="task-details">
+                        <h3 className={task.done ? 'task-completed' : ''}>
+                          {task.title}
+                        </h3>
+                        <span className="task-category">
+                          {task.category}
+                        </span>
+                      </div>
+
+                      <span
+                        className={`priority-badge priority-${(
+                          task.priority || 'Medium'
+                        ).toLowerCase()}`}
+                      >
+                        {task.priority || 'Medium'}
+                      </span>
+
+                      <span
+                        className={`task-status ${
+                          task.done ? 'status-completed' : 'status-pending'
+                        }`}
+                      >
+                        {task.done ? 'Completed' : 'In progress'}
+                      </span>
+
+                      <div className="task-actions">
+                        <button
+                          type="button"
+                          className="edit-button"
+                          onClick={() => startEdit(task)}
+                          aria-label={`Edit ${task.title}`}
+                          title="Edit task"
+                        >
+                          Edit
+                        </button>
+
+                        <button
+                          type="button"
+                          className="delete-button"
+                          onClick={() => deleteTask(task.id)}
+                          aria-label={`Delete ${task.title}`}
+                          title="Delete task"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </article>
+              ))
+            )}
+          </div>
+        </section>
+
+        <section className="progress-section" id="progress">
+          <div className="section-heading">
+            <div>
+              <h2>Your Progress</h2>
+              <p>Track how much of your work is complete.</p>
+            </div>
+            <strong className="progress-percentage">{completionRate}%</strong>
           </div>
 
           <div
             className="progress-track"
             role="progressbar"
-            aria-label="Task completion"
+            aria-label="Task completion progress"
             aria-valuenow={completionRate}
             aria-valuemin="0"
             aria-valuemax="100"
@@ -249,202 +455,13 @@ function App() {
           </div>
 
           <p className="progress-description">
-            You have completed {completed} out of {tasks.length} tasks.
+            {completed} of {tasks.length} tasks completed
           </p>
-
         </section>
 
-        {/* Add New Task */}
-        <section className="add-task-section">
-
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">STAY ORGANIZED</p>
-              <h2>Add a New Task</h2>
-            </div>
-          </div>
-
-          <form className="task-form" onSubmit={addTask}>
-
-            <input
-              type="text"
-              placeholder="What do you need to accomplish?"
-              value={taskTitle}
-              onChange={(event) => setTaskTitle(event.target.value)}
-              maxLength={100}
-              aria-label="Task title"
-              required
-            />
-
-            <select
-              value={taskCategory}
-              onChange={(event) => setTaskCategory(event.target.value)}
-              aria-label="Task category"
-            >
-              <option value="Development">Development</option>
-              <option value="Learning">Learning</option>
-              <option value="Practice">Practice</option>
-              <option value="Personal">Personal</option>
-            </select>
-
-            <button type="submit">
-              + Add Task
-            </button>
-
-          </form>
-
-        </section>
-
-        {/* Task List */}
-        <section className="tasks-section" id="tasks">
-
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">YOUR WORK</p>
-              <h2>Recent Tasks</h2>
-            </div>
-
-            <span className="task-count">
-              {tasks.length} tasks
-            </span>
-          </div>
-
-          <div className="task-list">
-
-            {tasks.map((task) => (
-
-              <article className="task-item" key={task.id}>
-
-                {editingTaskId === task.id ? (
-
-                  /* Edit Form */
-                  <form
-                    className="edit-task-form"
-                    onSubmit={saveEdit}
-                  >
-
-                    <input
-                      type="text"
-                      value={editTitle}
-                      onChange={(event) =>
-                        setEditTitle(event.target.value)
-                      }
-                      placeholder="Enter task title"
-                      maxLength={100}
-                      required
-                      aria-label="Edit task title"
-                      autoFocus
-                    />
-
-                    <select
-                      value={editCategory}
-                      onChange={(event) =>
-                        setEditCategory(event.target.value)
-                      }
-                      aria-label="Edit task category"
-                    >
-                      <option value="Development">Development</option>
-                      <option value="Learning">Learning</option>
-                      <option value="Practice">Practice</option>
-                      <option value="Personal">Personal</option>
-                    </select>
-
-                    <button type="submit" className="save-button">
-                      Save
-                    </button>
-
-                    <button
-                      type="button"
-                      className="cancel-button"
-                      onClick={cancelEdit}
-                    >
-                      Cancel
-                    </button>
-
-                  </form>
-
-                ) : (
-
-                  /* Task Display */
-                  <>
-                    <button
-                      type="button"
-                      className={`task-check ${
-                        task.done ? 'checked' : ''
-                      }`}
-                      onClick={() => toggleTask(task.id)}
-                      aria-label={
-                        task.done
-                          ? `Mark ${task.title} as incomplete`
-                          : `Mark ${task.title} as completed`
-                      }
-                      aria-pressed={task.done}
-                      title="Toggle task completion"
-                    >
-                      {task.done ? '✓' : ''}
-                    </button>
-
-                    <div className="task-info">
-
-                      <h3
-                        className={
-                          task.done ? 'completed-task' : ''
-                        }
-                      >
-                        {task.title}
-                      </h3>
-
-                      <span>{task.category}</span>
-
-                    </div>
-
-                    <span
-                      className={`status ${
-                        task.done ? 'finished' : 'pending'
-                      }`}
-                    >
-                      {task.done ? 'Completed' : 'In progress'}
-                    </span>
-
-                    <button
-                      type="button"
-                      className="edit-button"
-                      onClick={() => startEdit(task)}
-                      aria-label={`Edit ${task.title}`}
-                    >
-                      Edit
-                    </button>
-
-                    <button
-                      type="button"
-                      className="delete-button"
-                      onClick={() => deleteTask(task.id)}
-                      aria-label={`Delete ${task.title}`}
-                    >
-                      ×
-                    </button>
-                  </>
-
-                )}
-
-              </article>
-
-            ))}
-
-            {tasks.length === 0 && (
-              <p className="empty-message">
-                No tasks yet. Add your first task!
-              </p>
-            )}
-
-          </div>
-        </section>
-
-        {/* Footer */}
-        <footer>
-          DevTrack · Build better habits, one task at a time.
+        <footer className="app-footer">
+          <p>DevTrack — Build consistently. Improve every day.</p>
         </footer>
-
       </main>
     </div>
   );
