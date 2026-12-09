@@ -27,7 +27,7 @@ function App() {
   const [taskTitle, setTaskTitle] = useState('');
   const [taskCategory, setTaskCategory] = useState('Development');
 
-  // Edit task states
+  // Editing states
   const [editingTaskId, setEditingTaskId] = useState(null);
   const [editTitle, setEditTitle] = useState('');
   const [editCategory, setEditCategory] = useState('Development');
@@ -35,6 +35,11 @@ function App() {
   // Calculate statistics
   const completed = tasks.filter((task) => task.done).length;
   const remaining = tasks.length - completed;
+
+  const completionRate =
+    tasks.length === 0
+      ? 0
+      : Math.round((completed / tasks.length) * 100);
 
   // Add a new task
   const addTask = (event) => {
@@ -66,7 +71,7 @@ function App() {
     }
   };
 
-  // Start editing a task
+  // Start editing
   const startEdit = (task) => {
     setEditingTaskId(task.id);
     setEditTitle(task.title);
@@ -99,6 +104,17 @@ function App() {
     setEditingTaskId(null);
     setEditTitle('');
     setEditCategory('Development');
+  };
+
+  // Mark task as completed or incomplete
+  const toggleTask = (taskId) => {
+    setTasks((previousTasks) =>
+      previousTasks.map((task) =>
+        task.id === taskId
+          ? { ...task, done: !task.done }
+          : task
+      )
+    );
   };
 
   return (
@@ -146,7 +162,6 @@ function App() {
         <section className="welcome">
           <div>
             <p className="eyebrow">WELCOME BACK</p>
-
             <h2>Make today productive.</h2>
 
             <p>
@@ -179,6 +194,36 @@ function App() {
             <span>Tasks to work on</span>
           </article>
 
+        </section>
+
+        {/* Completion Progress */}
+        <section className="progress-section">
+          <div className="progress-heading">
+            <div>
+              <p className="eyebrow">YOUR ACHIEVEMENTS</p>
+              <h2>Task Completion</h2>
+            </div>
+
+            <strong>{completionRate}%</strong>
+          </div>
+
+          <div
+            className="progress-track"
+            role="progressbar"
+            aria-label="Task completion"
+            aria-valuenow={completionRate}
+            aria-valuemin="0"
+            aria-valuemax="100"
+          >
+            <div
+              className="progress-fill"
+              style={{ width: `${completionRate}%` }}
+            />
+          </div>
+
+          <p className="progress-description">
+            You have completed {completed} out of {tasks.length} tasks.
+          </p>
         </section>
 
         {/* Add New Task */}
@@ -275,10 +320,7 @@ function App() {
                       <option value="Personal">Personal</option>
                     </select>
 
-                    <button
-                      type="submit"
-                      className="save-button"
-                    >
+                    <button type="submit" className="save-button">
                       Save
                     </button>
 
@@ -294,15 +336,24 @@ function App() {
 
                 ) : (
 
-                  /* Normal Task Display */
+                  /* Task Display */
                   <>
-                    <div
+                    <button
+                      type="button"
                       className={`task-check ${
                         task.done ? 'checked' : ''
                       }`}
+                      onClick={() => toggleTask(task.id)}
+                      aria-label={
+                        task.done
+                          ? `Mark ${task.title} as incomplete`
+                          : `Mark ${task.title} as completed`
+                      }
+                      aria-pressed={task.done}
+                      title="Toggle task completion"
                     >
                       {task.done ? '✓' : ''}
-                    </div>
+                    </button>
 
                     <div className="task-info">
 
@@ -331,7 +382,6 @@ function App() {
                       className="edit-button"
                       onClick={() => startEdit(task)}
                       aria-label={`Edit ${task.title}`}
-                      title="Edit task"
                     >
                       Edit
                     </button>
@@ -341,11 +391,9 @@ function App() {
                       className="delete-button"
                       onClick={() => deleteTask(task.id)}
                       aria-label={`Delete ${task.title}`}
-                      title="Delete task"
                     >
                       ×
                     </button>
-
                   </>
 
                 )}
@@ -354,7 +402,6 @@ function App() {
 
             ))}
 
-            {/* Empty State */}
             {tasks.length === 0 && (
               <p className="empty-message">
                 No tasks yet. Add your first task!
