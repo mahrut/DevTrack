@@ -1,28 +1,44 @@
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import './index.css';
 
+const INITIAL_TASKS = [
+  {
+    id: 1,
+    title: 'Complete React fundamentals',
+    category: 'Learning',
+    done: true,
+  },
+  {
+    id: 2,
+    title: 'Build a personal portfolio',
+    category: 'Development',
+    done: false,
+  },
+  {
+    id: 3,
+    title: 'Practice JavaScript problems',
+    category: 'Practice',
+    done: false,
+  },
+];
+
+const STORAGE_KEY = 'devtrack-tasks';
+
 function App() {
-  const [tasks, setTasks] = useState([
-    {
-      id: 1,
-      title: 'Complete React fundamentals',
-      category: 'Learning',
-      done: true,
-    },
-    {
-      id: 2,
-      title: 'Build a personal portfolio',
-      category: 'Development',
-      done: false,
-    },
-    {
-      id: 3,
-      title: 'Practice JavaScript problems',
-      category: 'Practice',
-      done: false,
-    },
-  ]);
+  // Load tasks from LocalStorage when the application starts
+  const [tasks, setTasks] = useState(() => {
+    try {
+      const savedTasks = localStorage.getItem(STORAGE_KEY);
+
+      return savedTasks !== null
+        ? JSON.parse(savedTasks)
+        : INITIAL_TASKS;
+    } catch (error) {
+      console.error('Failed to load saved tasks:', error);
+      return INITIAL_TASKS;
+    }
+  });
 
   const [taskTitle, setTaskTitle] = useState('');
   const [taskCategory, setTaskCategory] = useState('Development');
@@ -31,6 +47,15 @@ function App() {
   const [editingTaskId, setEditingTaskId] = useState(null);
   const [editTitle, setEditTitle] = useState('');
   const [editCategory, setEditCategory] = useState('Development');
+
+  // Save tasks whenever the task list changes
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    } catch (error) {
+      console.error('Failed to save tasks:', error);
+    }
+  }, [tasks]);
 
   // Calculate statistics
   const completed = tasks.filter((task) => task.done).length;
@@ -71,7 +96,7 @@ function App() {
     }
   };
 
-  // Start editing
+  // Start editing a task
   const startEdit = (task) => {
     setEditingTaskId(task.id);
     setEditTitle(task.title);
@@ -162,6 +187,7 @@ function App() {
         <section className="welcome">
           <div>
             <p className="eyebrow">WELCOME BACK</p>
+
             <h2>Make today productive.</h2>
 
             <p>
@@ -198,6 +224,7 @@ function App() {
 
         {/* Completion Progress */}
         <section className="progress-section">
+
           <div className="progress-heading">
             <div>
               <p className="eyebrow">YOUR ACHIEVEMENTS</p>
@@ -224,6 +251,7 @@ function App() {
           <p className="progress-description">
             You have completed {completed} out of {tasks.length} tasks.
           </p>
+
         </section>
 
         {/* Add New Task */}
@@ -264,6 +292,7 @@ function App() {
             </button>
 
           </form>
+
         </section>
 
         {/* Task List */}
