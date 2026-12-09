@@ -10,6 +10,7 @@ const INITIAL_TASKS = [
     title: 'Complete React fundamentals',
     category: 'Learning',
     priority: 'High',
+    dueDate: '',
     done: true,
   },
   {
@@ -17,6 +18,7 @@ const INITIAL_TASKS = [
     title: 'Build a personal portfolio',
     category: 'Development',
     priority: 'High',
+    dueDate: '',
     done: false,
   },
   {
@@ -24,6 +26,7 @@ const INITIAL_TASKS = [
     title: 'Practice JavaScript problems',
     category: 'Practice',
     priority: 'Medium',
+    dueDate: '',
     done: false,
   },
 ];
@@ -40,12 +43,81 @@ const SORT_OPTIONS = [
   { value: 'name-desc', label: 'Name: Z to A' },
   { value: 'incomplete-first', label: 'In Progress First' },
   { value: 'completed-first', label: 'Completed First' },
+  { value: 'due-soonest', label: 'Due Date: Earliest First' },
+  { value: 'due-latest', label: 'Due Date: Latest First' },
 ];
 
 const priorityRank = {
   High: 3,
   Medium: 2,
   Low: 1,
+};
+
+// Use local calendar dates rather than UTC date conversion.
+const getTodayString = () => {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const day = String(today.getDate()).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
+};
+
+const getDateDifference = (dateString) => {
+  if (!dateString) return null;
+
+  const [year, month, day] = dateString.split('-').map(Number);
+
+  if (!year || !month || !day) return null;
+
+  const dueDate = new Date(year, month - 1, day);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  return Math.round((dueDate - today) / (1000 * 60 * 60 * 24));
+};
+
+const formatDate = (dateString) => {
+  if (!dateString) return 'No deadline';
+
+  const [year, month, day] = dateString.split('-').map(Number);
+  const date = new Date(year, month - 1, day);
+
+  return date.toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+};
+
+const getDeadlineStatus = (task) => {
+  if (task.done) return 'completed';
+  if (!task.dueDate) return 'no-date';
+
+  const difference = getDateDifference(task.dueDate);
+
+  if (difference < 0) return 'overdue';
+  if (difference === 0) return 'due-today';
+  if (difference <= 7) return 'upcoming';
+
+  return 'scheduled';
+};
+
+const getDeadlineLabel = (task) => {
+  if (task.done) return 'Completed';
+  if (!task.dueDate) return 'No deadline';
+
+  const difference = getDateDifference(task.dueDate);
+
+  if (difference < 0) {
+    return `Overdue by ${Math.abs(difference)} day(s)`;
+  }
+
+  if (difference === 0) return 'Due today';
+  if (difference === 1) return 'Due tomorrow';
+  if (difference <= 7) return `Due in ${difference} days`;
+
+  return `Due ${formatDate(task.dueDate)}`;
 };
 
 function App() {
@@ -67,6 +139,7 @@ function App() {
         category: CATEGORIES.includes(task.category)
           ? task.category
           : 'Development',
+        dueDate: typeof task.dueDate === 'string' ? task.dueDate : '',
         done: Boolean(task.done),
       }));
     } catch (error) {
@@ -75,25 +148,30 @@ function App() {
     }
   });
 
+  // Add task form
   const [taskTitle, setTaskTitle] = useState('');
   const [taskCategory, setTaskCategory] = useState('Development');
   const [taskPriority, setTaskPriority] = useState('Medium');
+  const [taskDueDate, setTaskDueDate] = useState('');
 
+  // Edit task form
   const [editingTaskId, setEditingTaskId] = useState(null);
   const [editTitle, setEditTitle] = useState('');
   const [editCategory, setEditCategory] = useState('Development');
   const [editPriority, setEditPriority] = useState('Medium');
+  const [editDueDate, setEditDueDate] = useState('');
 
-  // Search and filter state
+  // Search and filters
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [deadlineFilter, setDeadlineFilter] = useState('All');
 
-  // Version 1.9: Sorting state
+  // Sorting
   const [sortOption, setSortOption] = useState('newest');
 
-  // Save tasks in LocalStorage
+  // Persist tasks
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
@@ -110,7 +188,28 @@ function App() {
   const completionRate =
     totalTasks === 0 ? 0 : Math.round((completed / totalTasks) * 100);
 
-  // Filter and sort tasks without changing the original array
+  // Version 2.0: Deadline analytics
+  const overdueTasks = tasks.filter(
+    (task) => !task.done && getDeadlineStatus(task) === 'overdue'
+  );
+
+  const dueTodayTasks = tasks.filter(
+    (task) => !task.done && getDeadlineStatus(task) === 'due-today'
+  );
+
+  const upcomingTasks = tasks.filter(
+    (task) => !task.done && getDeadlineStatus(task) === 'upcoming'
+  );
+
+  const scheduledTasks = tasks.filter(
+    (task) => !task.done && getDeadlineStatus(task) === 'scheduled'
+  );
+
+  const noDeadlineTasks = tasks.filter(
+    (task) => !task.done && !task.dueDate
+  );
+
+  // Search, filter and sort
   const filteredTasks = useMemo(() => {
     const normalizedSearch = searchTerm.trim().toLowerCase();
 
@@ -130,11 +229,22 @@ function App() {
         (statusFilter === 'Completed' && task.done) ||
         (statusFilter === 'In progress' && !task.done);
 
+      const deadlineStatus = getDeadlineStatus(task);
+
+      const matchesDeadline =
+        deadlineFilter === 'All' ||
+        (deadlineFilter === 'Overdue' && deadlineStatus === 'overdue') ||
+        (deadlineFilter === 'Due today' && deadlineStatus === 'due-today') ||
+        (deadlineFilter === 'Upcoming' && deadlineStatus === 'upcoming') ||
+        (deadlineFilter === 'Scheduled' && deadlineStatus === 'scheduled') ||
+        (deadlineFilter === 'No deadline' && deadlineStatus === 'no-date');
+
       return (
         matchesSearch &&
         matchesCategory &&
         matchesPriority &&
-        matchesStatus
+        matchesStatus &&
+        matchesDeadline
       );
     });
 
@@ -144,16 +254,12 @@ function App() {
           return a.id - b.id;
 
         case 'priority-high':
-          return (
-            priorityRank[b.priority] - priorityRank[a.priority] ||
-            b.id - a.id
-          );
+          return priorityRank[b.priority] - priorityRank[a.priority] ||
+            b.id - a.id;
 
         case 'priority-low':
-          return (
-            priorityRank[a.priority] - priorityRank[b.priority] ||
-            b.id - a.id
-          );
+          return priorityRank[a.priority] - priorityRank[b.priority] ||
+            b.id - a.id;
 
         case 'name-asc':
           return a.title.localeCompare(b.title);
@@ -167,6 +273,18 @@ function App() {
         case 'completed-first':
           return Number(b.done) - Number(a.done);
 
+        case 'due-soonest':
+          if (!a.dueDate && !b.dueDate) return b.id - a.id;
+          if (!a.dueDate) return 1;
+          if (!b.dueDate) return -1;
+          return a.dueDate.localeCompare(b.dueDate);
+
+        case 'due-latest':
+          if (!a.dueDate && !b.dueDate) return b.id - a.id;
+          if (!a.dueDate) return 1;
+          if (!b.dueDate) return -1;
+          return b.dueDate.localeCompare(a.dueDate);
+
         case 'newest':
         default:
           return b.id - a.id;
@@ -178,6 +296,7 @@ function App() {
     categoryFilter,
     priorityFilter,
     statusFilter,
+    deadlineFilter,
     sortOption,
   ]);
 
@@ -186,45 +305,51 @@ function App() {
     setCategoryFilter('All');
     setPriorityFilter('All');
     setStatusFilter('All');
+    setDeadlineFilter('All');
     setSortOption('newest');
   };
 
-  // Dashboard analytics
+  // Priority analytics
   const priorityStats = PRIORITIES.map((priority) => {
-    const total = tasks.filter(
+    const matchingTasks = tasks.filter(
       (task) => task.priority === priority
-    ).length;
+    );
 
-    const completedCount = tasks.filter(
-      (task) => task.priority === priority && task.done
+    const completedCount = matchingTasks.filter(
+      (task) => task.done
     ).length;
 
     return {
       name: priority,
-      total,
+      total: matchingTasks.length,
       completed: completedCount,
-      remaining: total - completedCount,
+      remaining: matchingTasks.length - completedCount,
       percentage:
-        totalTasks === 0 ? 0 : Math.round((total / totalTasks) * 100),
+        totalTasks === 0
+          ? 0
+          : Math.round((matchingTasks.length / totalTasks) * 100),
     };
   });
 
+  // Category analytics
   const categoryStats = CATEGORIES.map((category) => {
-    const total = tasks.filter(
+    const matchingTasks = tasks.filter(
       (task) => task.category === category
-    ).length;
+    );
 
-    const completedCount = tasks.filter(
-      (task) => task.category === category && task.done
+    const completedCount = matchingTasks.filter(
+      (task) => task.done
     ).length;
 
     return {
       name: category,
-      total,
+      total: matchingTasks.length,
       completed: completedCount,
-      remaining: total - completedCount,
+      remaining: matchingTasks.length - completedCount,
       percentage:
-        totalTasks === 0 ? 0 : Math.round((total / totalTasks) * 100),
+        totalTasks === 0
+          ? 0
+          : Math.round((matchingTasks.length / totalTasks) * 100),
     };
   }).filter((category) => category.total > 0);
 
@@ -252,13 +377,16 @@ function App() {
       title: trimmedTitle,
       category: taskCategory,
       priority: taskPriority,
+      dueDate: taskDueDate,
       done: false,
     };
 
     setTasks((currentTasks) => [...currentTasks, newTask]);
+
     setTaskTitle('');
     setTaskCategory('Development');
     setTaskPriority('Medium');
+    setTaskDueDate('');
   };
 
   // Delete task
@@ -267,12 +395,10 @@ function App() {
       currentTasks.filter((task) => task.id !== taskId)
     );
 
-    if (editingTaskId === taskId) {
-      cancelEdit();
-    }
+    if (editingTaskId === taskId) cancelEdit();
   };
 
-  // Toggle task completion
+  // Toggle completion
   const toggleTask = (taskId) => {
     setTasks((currentTasks) =>
       currentTasks.map((task) =>
@@ -289,6 +415,7 @@ function App() {
     setEditTitle(task.title);
     setEditCategory(task.category);
     setEditPriority(task.priority || 'Medium');
+    setEditDueDate(task.dueDate || '');
   };
 
   // Cancel editing
@@ -297,6 +424,7 @@ function App() {
     setEditTitle('');
     setEditCategory('Development');
     setEditPriority('Medium');
+    setEditDueDate('');
   };
 
   // Save edited task
@@ -314,6 +442,7 @@ function App() {
               title: trimmedTitle,
               category: editCategory,
               priority: editPriority,
+              dueDate: editDueDate,
             }
           : task
       )
@@ -335,26 +464,27 @@ function App() {
             <span>▦</span>
             Dashboard
           </a>
-
           <a href="#tasks" className="nav-link">
             <span>✓</span>
             My Tasks
           </a>
-
           <a href="#analytics" className="nav-link">
             <span>▥</span>
             Analytics
           </a>
-
-          <a href="#progress" className="nav-link">
+          <a href="#deadlines" className="nav-link">
             <span>◷</span>
+            Deadlines
+          </a>
+          <a href="#progress" className="nav-link">
+            <span>◴</span>
             Progress
           </a>
         </nav>
 
         <div className="sidebar-footer">
           <p>Stay focused. Keep building.</p>
-          <span>DevTrack v1.9</span>
+          <span>DevTrack v2.0</span>
         </div>
       </aside>
 
@@ -372,13 +502,13 @@ function App() {
             <p className="welcome-label">YOUR WORKSPACE</p>
             <h2>Welcome back, Developer!</h2>
             <p>
-              Organize your work, understand your progress, and keep improving.
+              Plan your work, manage deadlines, and make consistent progress.
             </p>
           </div>
           <div className="welcome-icon">✦</div>
         </section>
 
-        {/* Overview statistics */}
+        {/* General statistics */}
         <section className="stats-grid" aria-label="Task statistics">
           <article className="stat-card">
             <div className="stat-icon total-icon">▤</div>
@@ -402,7 +532,7 @@ function App() {
           </article>
         </section>
 
-        {/* Dashboard analytics */}
+        {/* Analytics */}
         <section className="analytics-section" id="analytics">
           <div className="section-heading">
             <div>
@@ -424,9 +554,7 @@ function App() {
                   style={{ width: `${completionRate}%` }}
                 />
               </div>
-              <p>
-                {completed} completed out of {totalTasks} tasks
-              </p>
+              <p>{completed} completed out of {totalTasks} tasks</p>
             </article>
 
             <article className="analytics-card">
@@ -474,14 +602,12 @@ function App() {
                     <span>{item.name}</span>
                     <strong>{item.total}</strong>
                   </div>
-
                   <div className="breakdown-track">
                     <div
                       className={`breakdown-fill breakdown-${item.name.toLowerCase()}`}
                       style={{ width: `${item.percentage}%` }}
                     />
                   </div>
-
                   <p className="breakdown-caption">
                     {item.completed} completed · {item.remaining} remaining
                   </p>
@@ -496,9 +622,7 @@ function App() {
               </div>
 
               {categoryStats.length === 0 ? (
-                <p className="analytics-empty">
-                  No category data available yet.
-                </p>
+                <p className="analytics-empty">No category data available yet.</p>
               ) : (
                 categoryStats.map((item) => (
                   <div className="breakdown-item" key={item.name}>
@@ -506,14 +630,12 @@ function App() {
                       <span>{item.name}</span>
                       <strong>{item.total}</strong>
                     </div>
-
                     <div className="breakdown-track">
                       <div
                         className="breakdown-fill breakdown-category"
                         style={{ width: `${item.percentage}%` }}
                       />
                     </div>
-
                     <p className="breakdown-caption">
                       {item.completed} completed · {item.remaining} remaining
                     </p>
@@ -528,18 +650,15 @@ function App() {
               <h3>Outstanding Tasks</h3>
               <span>Remaining tasks by priority</span>
             </div>
-
             <div className="outstanding-grid">
               <div className="outstanding-item outstanding-high">
                 <span>High</span>
                 <strong>{highPriorityRemaining}</strong>
               </div>
-
               <div className="outstanding-item outstanding-medium">
                 <span>Medium</span>
                 <strong>{mediumPriorityRemaining}</strong>
               </div>
-
               <div className="outstanding-item outstanding-low">
                 <span>Low</span>
                 <strong>{lowPriorityRemaining}</strong>
@@ -548,12 +667,75 @@ function App() {
           </article>
         </section>
 
+        {/* Version 2.0: Deadline overview */}
+        <section className="deadline-section" id="deadlines">
+          <div className="section-heading">
+            <div>
+              <h2>Deadline Overview</h2>
+              <p>Keep track of upcoming and overdue work.</p>
+            </div>
+          </div>
+
+          <div className="deadline-summary-grid">
+            <article className="deadline-card deadline-overdue">
+              <span>Overdue</span>
+              <strong>{overdueTasks.length}</strong>
+              <p>Incomplete tasks past their deadlines</p>
+            </article>
+
+            <article className="deadline-card deadline-today">
+              <span>Due Today</span>
+              <strong>{dueTodayTasks.length}</strong>
+              <p>Tasks that need attention today</p>
+            </article>
+
+            <article className="deadline-card deadline-upcoming">
+              <span>Upcoming</span>
+              <strong>{upcomingTasks.length}</strong>
+              <p>Tasks due within seven days</p>
+            </article>
+
+            <article className="deadline-card deadline-scheduled">
+              <span>Scheduled</span>
+              <strong>{scheduledTasks.length}</strong>
+              <p>Tasks due after seven days</p>
+            </article>
+          </div>
+
+          <article className="analytics-panel deadline-attention">
+            <div className="analytics-panel-heading">
+              <h3>Tasks Needing Attention</h3>
+              <span>Overdue and due today</span>
+            </div>
+
+            {[...overdueTasks, ...dueTodayTasks].length === 0 ? (
+              <p className="analytics-empty">
+                No overdue tasks or tasks due today. Great work!
+              </p>
+            ) : (
+              [...overdueTasks, ...dueTodayTasks].map((task) => (
+                <div className="deadline-attention-item" key={task.id}>
+                  <div>
+                    <strong>{task.title}</strong>
+                    <span>{task.category} · {task.priority} priority</span>
+                  </div>
+                  <span
+                    className={`deadline-badge deadline-badge-${getDeadlineStatus(task)}`}
+                  >
+                    {getDeadlineLabel(task)}
+                  </span>
+                </div>
+              ))
+            )}
+          </article>
+        </section>
+
         {/* Add task */}
         <section className="add-task-section">
           <div className="section-heading">
             <div>
               <h2>Add a New Task</h2>
-              <p>Create a task and assign its priority.</p>
+              <p>Create a task, assign priority, and set a deadline.</p>
             </div>
           </div>
 
@@ -591,13 +773,21 @@ function App() {
               ))}
             </select>
 
+            <input
+              type="date"
+              value={taskDueDate}
+              min={getTodayString()}
+              onChange={(event) => setTaskDueDate(event.target.value)}
+              aria-label="Task due date"
+            />
+
             <button type="submit" className="add-button">
               + Add Task
             </button>
           </form>
         </section>
 
-        {/* Search, filters and sorting */}
+        {/* Search, filters, sorting */}
         <section className="tasks-section" id="tasks">
           <div className="section-heading">
             <div>
@@ -648,11 +838,24 @@ function App() {
             <select
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
-              aria-label="Filter by completion status"
+              aria-label="Filter by status"
             >
               <option value="All">All Statuses</option>
               <option value="Completed">Completed</option>
               <option value="In progress">In progress</option>
+            </select>
+
+            <select
+              value={deadlineFilter}
+              onChange={(event) => setDeadlineFilter(event.target.value)}
+              aria-label="Filter by deadline"
+            >
+              <option value="All">All Deadlines</option>
+              <option value="Overdue">Overdue</option>
+              <option value="Due today">Due Today</option>
+              <option value="Upcoming">Upcoming (7 days)</option>
+              <option value="Scheduled">Scheduled</option>
+              <option value="No deadline">No Deadline</option>
             </select>
 
             <button
@@ -664,7 +867,6 @@ function App() {
             </button>
           </div>
 
-          {/* Version 1.9: Sorting control */}
           <div className="task-sorting">
             <label htmlFor="task-sort">
               <span className="sort-icon">↕</span>
@@ -745,6 +947,15 @@ function App() {
                         ))}
                       </select>
 
+                      <input
+                        type="date"
+                        value={editDueDate}
+                        onChange={(event) =>
+                          setEditDueDate(event.target.value)
+                        }
+                        aria-label="Edit task due date"
+                      />
+
                       <div className="edit-actions">
                         <button type="submit" className="save-button">
                           Save
@@ -781,12 +992,25 @@ function App() {
                         <span className="task-category">
                           {task.category}
                         </span>
+
+                        <span className="task-deadline">
+                          <span aria-hidden="true">◷</span>
+                          {task.dueDate
+                            ? formatDate(task.dueDate)
+                            : 'No deadline'}
+                        </span>
                       </div>
 
                       <span
                         className={`priority-badge priority-${task.priority.toLowerCase()}`}
                       >
                         {task.priority}
+                      </span>
+
+                      <span
+                        className={`deadline-badge deadline-badge-${getDeadlineStatus(task)}`}
+                      >
+                        {getDeadlineLabel(task)}
                       </span>
 
                       <span
@@ -855,7 +1079,7 @@ function App() {
 
         <footer className="app-footer">
           <p>DevTrack — Build consistently. Improve every day.</p>
-          <span>Version 1.9</span>
+          <span>Version 2.0</span>
         </footer>
       </main>
     </div>

@@ -1137,3 +1137,216 @@ footer {
   }
 }
 
+
+/* =========================================
+   DevTrack v2.0 - Deadline Management
+========================================= */
+
+.deadline-section {
+  margin: 30px 0;
+}
+
+.deadline-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.deadline-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 19px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+}
+
+.deadline-card > span {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.deadline-card strong {
+  font-size: 28px;
+}
+
+.deadline-card p {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  opacity: 0.8;
+}
+
+.deadline-overdue {
+  color: #bd4540;
+  background: #fff0ef;
+  border-color: #f8d9d7;
+}
+
+.deadline-today {
+  color: #a87320;
+  background: #fff6e5;
+  border-color: #f5e5c5;
+}
+
+.deadline-upcoming {
+  color: #456bb5;
+  background: #edf3ff;
+  border-color: #dce7fc;
+}
+
+.deadline-scheduled {
+  color: #288452;
+  background: #eaf8ef;
+  border-color: #d8efdf;
+}
+
+.deadline-attention {
+  margin-top: 18px;
+}
+
+.deadline-attention-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 13px 0;
+  border-bottom: 1px solid #f0eff4;
+}
+
+.deadline-attention-item:last-child {
+  border-bottom: none;
+}
+
+.deadline-attention-item > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.deadline-attention-item strong {
+  color: #373448;
+  font-size: 13px;
+}
+
+.deadline-attention-item > div > span {
+  color: #92909f;
+  font-size: 11px;
+}
+
+/* Deadline badges */
+.deadline-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 6px 9px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.deadline-badge-overdue {
+  color: #c0392b;
+  background: #fdebea;
+}
+
+.deadline-badge-due-today {
+  color: #a66b13;
+  background: #fff2d9;
+}
+
+.deadline-badge-upcoming {
+  color: #4266ae;
+  background: #eaf0ff;
+}
+
+.deadline-badge-scheduled {
+  color: #218653;
+  background: #e5f6ec;
+}
+
+.deadline-badge-no-date {
+  color: #777;
+  background: #f0f0f3;
+}
+
+.deadline-badge-completed {
+  color: #218653;
+  background: #e5f6ec;
+}
+
+/* Deadline date shown under task title */
+.task-deadline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  color: #858394;
+  font-size: 10px;
+}
+
+/* Date input styling */
+.task-form input[type="date"],
+.edit-task-form input[type="date"] {
+  min-width: 145px;
+  padding: 10px 12px;
+  border: 1px solid #dedee8;
+  border-radius: 8px;
+  background: #fff;
+  color: #555367;
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.task-form input[type="date"]:focus,
+.edit-task-form input[type="date"]:focus {
+  border-color: #7662d8;
+  box-shadow: 0 0 0 3px rgba(118, 98, 216, 0.12);
+}
+
+/* Responsive deadline layout */
+@media (max-width: 1000px) {
+  .deadline-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .deadline-summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .deadline-attention-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .task-item {
+    flex-wrap: wrap;
+  }
+
+  .task-deadline {
+    display: flex;
+  }
+
+  .deadline-badge {
+    margin-left: 45px;
+  }
+
+  .edit-task-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .edit-task-form input,
+  .edit-task-form select {
+    width: 100%;
+  }
+}
+
+
