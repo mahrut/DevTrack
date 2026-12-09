@@ -32,7 +32,6 @@ const PRIORITIES = ['High', 'Medium', 'Low'];
 const CATEGORIES = ['Development', 'Learning', 'Practice', 'Personal'];
 
 function App() {
-  // Load saved tasks and support tasks created in earlier versions.
   const [tasks, setTasks] = useState(() => {
     try {
       const savedTasks = localStorage.getItem(STORAGE_KEY);
@@ -68,6 +67,12 @@ function App() {
   const [editCategory, setEditCategory] = useState('Development');
   const [editPriority, setEditPriority] = useState('Medium');
 
+  // Version 1.7: Search and filter state
+  const [searchTerm, setSearchTerm] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('All');
+  const [priorityFilter, setPriorityFilter] = useState('All');
+  const [statusFilter, setStatusFilter] = useState('All');
+
   // Save tasks whenever the task list changes.
   useEffect(() => {
     try {
@@ -84,6 +89,45 @@ function App() {
     tasks.length === 0
       ? 0
       : Math.round((completed / tasks.length) * 100);
+
+  // Apply all active filters together.
+  const filteredTasks = tasks.filter((task) => {
+    const matchesSearch = task.title
+      .toLowerCase()
+      .includes(searchTerm.trim().toLowerCase());
+
+    const matchesCategory =
+      categoryFilter === 'All' || task.category === categoryFilter;
+
+    const matchesPriority =
+      priorityFilter === 'All' ||
+      (task.priority || 'Medium') === priorityFilter;
+
+    const matchesStatus =
+      statusFilter === 'All' ||
+      (statusFilter === 'Completed' && task.done) ||
+      (statusFilter === 'In progress' && !task.done);
+
+    return (
+      matchesSearch &&
+      matchesCategory &&
+      matchesPriority &&
+      matchesStatus
+    );
+  });
+
+  const clearFilters = () => {
+    setSearchTerm('');
+    setCategoryFilter('All');
+    setPriorityFilter('All');
+    setStatusFilter('All');
+  };
+
+  const hasActiveFilters =
+    searchTerm.trim() !== '' ||
+    categoryFilter !== 'All' ||
+    priorityFilter !== 'All' ||
+    statusFilter !== 'All';
 
   const addTask = (event) => {
     event.preventDefault();
@@ -196,7 +240,7 @@ function App() {
 
         <div className="sidebar-footer">
           <p>Stay focused. Keep building.</p>
-          <span>DevTrack v1.6</span>
+          <span>DevTrack v1.7</span>
         </div>
       </aside>
 
@@ -213,7 +257,9 @@ function App() {
           <div>
             <p className="welcome-label">YOUR WORKSPACE</p>
             <h2>Welcome back, Developer!</h2>
-            <p>Organize your work, focus on priorities, and make progress.</p>
+            <p>
+              Organize your work, focus on priorities, and make progress.
+            </p>
           </div>
           <div className="welcome-icon">✦</div>
         </section>
@@ -293,9 +339,79 @@ function App() {
           <div className="section-heading">
             <div>
               <h2>My Tasks</h2>
-              <p>Manage your daily development activities.</p>
+              <p>Manage and organize your development activities.</p>
             </div>
-            <span className="task-count">{tasks.length} tasks</span>
+            <span className="task-count">
+              {filteredTasks.length} of {tasks.length} tasks
+            </span>
+          </div>
+
+          {/* Version 1.7: Search and filter controls */}
+          <div className="task-filters">
+            <div className="search-box">
+              <span className="search-icon" aria-hidden="true">
+                ⌕
+              </span>
+              <input
+                type="search"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+                placeholder="Search tasks by title..."
+                aria-label="Search tasks by title"
+              />
+            </div>
+
+            <div className="filter-controls">
+              <select
+                value={categoryFilter}
+                onChange={(event) => setCategoryFilter(event.target.value)}
+                aria-label="Filter by category"
+              >
+                <option value="All">All Categories</option>
+                {CATEGORIES.map((category) => (
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={priorityFilter}
+                onChange={(event) => setPriorityFilter(event.target.value)}
+                aria-label="Filter by priority"
+              >
+                <option value="All">All Priorities</option>
+                {PRIORITIES.map((priority) => (
+                  <option key={priority} value={priority}>
+                    {priority} Priority
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value)}
+                aria-label="Filter by completion status"
+              >
+                <option value="All">All Statuses</option>
+                <option value="Completed">Completed</option>
+                <option value="In progress">In progress</option>
+              </select>
+
+              <button
+                type="button"
+                className="clear-filters-button"
+                onClick={clearFilters}
+                disabled={!hasActiveFilters}
+              >
+                Clear filters
+              </button>
+            </div>
+
+            <p className="filter-summary" aria-live="polite">
+              Showing {filteredTasks.length} of {tasks.length} tasks
+              {hasActiveFilters ? ' matching your filters' : ''}
+            </p>
           </div>
 
           <div className="task-list">
@@ -305,8 +421,21 @@ function App() {
                 <h3>No tasks yet</h3>
                 <p>Add your first task to get started.</p>
               </div>
+            ) : filteredTasks.length === 0 ? (
+              <div className="empty-state">
+                <div className="empty-icon">⌕</div>
+                <h3>No matching tasks</h3>
+                <p>Try changing your search or filters.</p>
+                <button
+                  type="button"
+                  className="clear-filters-button empty-clear-button"
+                  onClick={clearFilters}
+                >
+                  Clear filters
+                </button>
+              </div>
             ) : (
-              tasks.map((task) => (
+              filteredTasks.map((task) => (
                 <article className="task-item" key={task.id}>
                   {editingTaskId === task.id ? (
                     <form className="edit-task-form" onSubmit={saveEdit}>
@@ -437,7 +566,9 @@ function App() {
               <h2>Your Progress</h2>
               <p>Track how much of your work is complete.</p>
             </div>
-            <strong className="progress-percentage">{completionRate}%</strong>
+            <strong className="progress-percentage">
+              {completionRate}%
+            </strong>
           </div>
 
           <div

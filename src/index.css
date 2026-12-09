@@ -626,3 +626,127 @@ footer {
   }
 }
 
+
+/* Version 1.7 - Task Search and Filtering */
+
+.task-filters {
+  margin: 18px 0 20px;
+  padding: 18px;
+  background: #ffffff;
+  border: 1px solid #ececf2;
+  border-radius: 12px;
+}
+
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 0 14px;
+  border: 1px solid #dedee8;
+  border-radius: 9px;
+  background: #fafafd;
+}
+
+.search-icon {
+  color: #77738b;
+  font-size: 23px;
+  line-height: 1;
+}
+
+.search-box input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #29283a;
+  font: inherit;
+  font-size: 13px;
+}
+
+.search-box:focus-within {
+  border-color: #7662d8;
+  box-shadow: 0 0 0 3px rgba(118, 98, 216, 0.12);
+}
+
+.search-box input::placeholder {
+  color: #9997a8;
+}
+
+.filter-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.filter-controls select {
+  flex: 1;
+  min-width: 140px;
+  padding: 10px 12px;
+  border: 1px solid #dedee8;
+  border-radius: 8px;
+  background: #fff;
+  color: #454456;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  outline: none;
+}
+
+.filter-controls select:focus {
+  border-color: #7662d8;
+  box-shadow: 0 0 0 3px rgba(118, 98, 216, 0.12);
+}
+
+.clear-filters-button {
+  padding: 10px 14px;
+  border: 1px solid #ded9f5;
+  border-radius: 8px;
+  background: #f4f1ff;
+  color: #6754c8;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.clear-filters-button:hover:not(:disabled) {
+  background: #e9e4ff;
+}
+
+.clear-filters-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.filter-summary {
+  margin: 13px 0 0;
+  color: #858397;
+  font-size: 12px;
+}
+
+.empty-clear-button {
+  margin-top: 12px;
+}
+
+@media (max-width: 700px) {
+  .task-filters {
+    padding: 14px;
+  }
+
+  .filter-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .filter-controls select,
+  .filter-controls .clear-filters-button {
+    width: 100%;
+  }
+}
+
