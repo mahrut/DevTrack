@@ -177,6 +177,29 @@ function App() {
   // Sorting
   const [sortOption, setSortOption] = useState('newest');
 
+  // Version 2.2: selected task for the details modal
+  const [viewingTaskId, setViewingTaskId] = useState(null);
+  const viewingTask = tasks.find((task) => task.id === viewingTaskId) || null;
+
+  const closeTaskDetails = () => setViewingTaskId(null);
+
+  // Close the details modal with Escape and prevent background scrolling.
+  useEffect(() => {
+    if (!viewingTask) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') closeTaskDetails();
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    document.body.classList.add('task-modal-open');
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.classList.remove('task-modal-open');
+    };
+  }, [viewingTask]);
+
   // Persist tasks
   useEffect(() => {
     try {
@@ -403,6 +426,7 @@ function App() {
     );
 
     if (editingTaskId === taskId) cancelEdit();
+    if (viewingTaskId === taskId) closeTaskDetails();
   };
 
   // Toggle completion
@@ -494,7 +518,7 @@ function App() {
 
         <div className="sidebar-footer">
           <p>Stay focused. Keep building.</p>
-          <span>DevTrack v2.1</span>
+          <span>DevTrack v2.2</span>
         </div>
       </aside>
 
@@ -1056,6 +1080,14 @@ function App() {
                       <div className="task-actions">
                         <button
                           type="button"
+                          className="view-details-button"
+                          onClick={() => setViewingTaskId(task.id)}
+                          aria-label={`View details for ${task.title}`}
+                        >
+                          Details
+                        </button>
+                        <button
+                          type="button"
                           className="edit-button"
                           onClick={() => startEdit(task)}
                           aria-label={`Edit ${task.title}`}
@@ -1079,6 +1111,95 @@ function App() {
             )}
           </div>
         </section>
+
+        {/* Version 2.2: Task details modal */}
+        {viewingTask && (
+          <div
+            className="task-modal-backdrop"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) closeTaskDetails();
+            }}
+          >
+            <section
+              className="task-details-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="task-modal-title"
+            >
+              <div className="task-modal-header">
+                <div>
+                  <p className="task-modal-eyebrow">TASK DETAILS</p>
+                  <h2 id="task-modal-title">{viewingTask.title}</h2>
+                </div>
+                <button
+                  type="button"
+                  className="task-modal-close"
+                  onClick={closeTaskDetails}
+                  aria-label="Close task details"
+                >
+                  ×
+                </button>
+              </div>
+
+              <div className="task-modal-badges">
+                <span className={`priority-badge priority-${viewingTask.priority.toLowerCase()}`}>
+                  {viewingTask.priority} Priority
+                </span>
+                <span className={`task-status ${viewingTask.done ? 'status-completed' : 'status-pending'}`}>
+                  {viewingTask.done ? 'Completed' : 'In progress'}
+                </span>
+                <span className={`deadline-badge deadline-badge-${getDeadlineStatus(viewingTask)}`}>
+                  {getDeadlineLabel(viewingTask)}
+                </span>
+              </div>
+
+              <div className="task-modal-content">
+                <div className="task-modal-field">
+                  <span className="task-modal-label">Description / Notes</span>
+                  <p className="task-modal-description">
+                    {viewingTask.description?.trim() || 'No description has been added to this task.'}
+                  </p>
+                </div>
+
+                <div className="task-modal-info-grid">
+                  <div className="task-modal-info-item">
+                    <span className="task-modal-label">Category</span>
+                    <strong>{viewingTask.category}</strong>
+                  </div>
+                  <div className="task-modal-info-item">
+                    <span className="task-modal-label">Due date</span>
+                    <strong>{viewingTask.dueDate ? formatDate(viewingTask.dueDate) : 'No deadline set'}</strong>
+                  </div>
+                  <div className="task-modal-info-item">
+                    <span className="task-modal-label">Task status</span>
+                    <strong>{viewingTask.done ? 'Completed' : 'In progress'}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div className="task-modal-actions">
+                <button
+                  type="button"
+                  className="cancel-button"
+                  onClick={closeTaskDetails}
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  className="edit-button"
+                  onClick={() => {
+                    startEdit(viewingTask);
+                    closeTaskDetails();
+                    document.getElementById('tasks')?.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                >
+                  Edit Task
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
 
         {/* Progress */}
         <section className="progress-section" id="progress">
@@ -1111,7 +1232,7 @@ function App() {
 
         <footer className="app-footer">
           <p>DevTrack — Build consistently. Improve every day.</p>
-          <span>Version 2.1</span>
+          <span>Version 2.2</span>
         </footer>
       </main>
     </div>
