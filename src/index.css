@@ -1067,3 +1067,73 @@ footer {
   }
 }
 
+
+/* =========================================
+   DevTrack v1.9 - Task Sorting
+========================================= */
+
+.task-sorting {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 14px 0 18px;
+  padding: 13px 15px;
+  border: 1px solid #ececf2;
+  border-radius: 10px;
+  background: #faf9fd;
+}
+
+.task-sorting label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #555367;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sort-icon {
+  color: #7562d1;
+  font-size: 17px;
+}
+
+.task-sorting select {
+  min-width: 190px;
+  padding: 9px 12px;
+  border: 1px solid #e3e2eb;
+  border-radius: 7px;
+  background: #fff;
+  color: #555367;
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+  cursor: pointer;
+}
+
+.task-sorting select:focus {
+  border-color: #7662d8;
+  box-shadow: 0 0 0 3px rgba(118, 98, 216, 0.1);
+}
+
+.sort-result {
+  margin-left: auto;
+  color: #92909f;
+  font-size: 11px;
+}
+
+@media (max-width: 600px) {
+  .task-sorting {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .task-sorting select {
+    width: 100%;
+  }
+
+  .sort-result {
+    margin-left: 0;
+  }
+}
+

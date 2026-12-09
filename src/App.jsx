@@ -31,6 +31,23 @@ const INITIAL_TASKS = [
 const PRIORITIES = ['High', 'Medium', 'Low'];
 const CATEGORIES = ['Development', 'Learning', 'Practice', 'Personal'];
 
+const SORT_OPTIONS = [
+  { value: 'newest', label: 'Newest First' },
+  { value: 'oldest', label: 'Oldest First' },
+  { value: 'priority-high', label: 'Priority: High to Low' },
+  { value: 'priority-low', label: 'Priority: Low to High' },
+  { value: 'name-asc', label: 'Name: A to Z' },
+  { value: 'name-desc', label: 'Name: Z to A' },
+  { value: 'incomplete-first', label: 'In Progress First' },
+  { value: 'completed-first', label: 'Completed First' },
+];
+
+const priorityRank = {
+  High: 3,
+  Medium: 2,
+  Low: 1,
+};
+
 function App() {
   const [tasks, setTasks] = useState(() => {
     try {
@@ -67,11 +84,14 @@ function App() {
   const [editCategory, setEditCategory] = useState('Development');
   const [editPriority, setEditPriority] = useState('Medium');
 
-  // Version 1.7: Search and filter state
+  // Search and filter state
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
+
+  // Version 1.9: Sorting state
+  const [sortOption, setSortOption] = useState('newest');
 
   // Save tasks in LocalStorage
   useEffect(() => {
@@ -82,7 +102,7 @@ function App() {
     }
   }, [tasks]);
 
-  // General task statistics
+  // Dashboard statistics
   const totalTasks = tasks.length;
   const completed = tasks.filter((task) => task.done).length;
   const remaining = totalTasks - completed;
@@ -90,11 +110,11 @@ function App() {
   const completionRate =
     totalTasks === 0 ? 0 : Math.round((completed / totalTasks) * 100);
 
-  // Version 1.7: Filter tasks using search and selected filters
+  // Filter and sort tasks without changing the original array
   const filteredTasks = useMemo(() => {
     const normalizedSearch = searchTerm.trim().toLowerCase();
 
-    return tasks.filter((task) => {
+    const filtered = tasks.filter((task) => {
       const matchesSearch = task.title
         .toLowerCase()
         .includes(normalizedSearch);
@@ -117,16 +137,59 @@ function App() {
         matchesStatus
       );
     });
-  }, [tasks, searchTerm, categoryFilter, priorityFilter, statusFilter]);
+
+    return [...filtered].sort((a, b) => {
+      switch (sortOption) {
+        case 'oldest':
+          return a.id - b.id;
+
+        case 'priority-high':
+          return (
+            priorityRank[b.priority] - priorityRank[a.priority] ||
+            b.id - a.id
+          );
+
+        case 'priority-low':
+          return (
+            priorityRank[a.priority] - priorityRank[b.priority] ||
+            b.id - a.id
+          );
+
+        case 'name-asc':
+          return a.title.localeCompare(b.title);
+
+        case 'name-desc':
+          return b.title.localeCompare(a.title);
+
+        case 'incomplete-first':
+          return Number(a.done) - Number(b.done);
+
+        case 'completed-first':
+          return Number(b.done) - Number(a.done);
+
+        case 'newest':
+        default:
+          return b.id - a.id;
+      }
+    });
+  }, [
+    tasks,
+    searchTerm,
+    categoryFilter,
+    priorityFilter,
+    statusFilter,
+    sortOption,
+  ]);
 
   const resetFilters = () => {
     setSearchTerm('');
     setCategoryFilter('All');
     setPriorityFilter('All');
     setStatusFilter('All');
+    setSortOption('newest');
   };
 
-  // Version 1.8: Priority analytics
+  // Dashboard analytics
   const priorityStats = PRIORITIES.map((priority) => {
     const total = tasks.filter(
       (task) => task.priority === priority
@@ -146,7 +209,6 @@ function App() {
     };
   });
 
-  // Version 1.8: Category analytics
   const categoryStats = CATEGORIES.map((category) => {
     const total = tasks.filter(
       (task) => task.category === category
@@ -292,7 +354,7 @@ function App() {
 
         <div className="sidebar-footer">
           <p>Stay focused. Keep building.</p>
-          <span>DevTrack v1.8</span>
+          <span>DevTrack v1.9</span>
         </div>
       </aside>
 
@@ -340,7 +402,7 @@ function App() {
           </article>
         </section>
 
-        {/* Version 1.8: Dashboard analytics */}
+        {/* Dashboard analytics */}
         <section className="analytics-section" id="analytics">
           <div className="section-heading">
             <div>
@@ -434,7 +496,9 @@ function App() {
               </div>
 
               {categoryStats.length === 0 ? (
-                <p className="analytics-empty">No category data available yet.</p>
+                <p className="analytics-empty">
+                  No category data available yet.
+                </p>
               ) : (
                 categoryStats.map((item) => (
                   <div className="breakdown-item" key={item.name}>
@@ -533,12 +597,12 @@ function App() {
           </form>
         </section>
 
-        {/* Version 1.7: Search and filters */}
+        {/* Search, filters and sorting */}
         <section className="tasks-section" id="tasks">
           <div className="section-heading">
             <div>
               <h2>My Tasks</h2>
-              <p>Search, filter, and manage your development activities.</p>
+              <p>Search, filter, sort, and manage your activities.</p>
             </div>
             <span className="task-count">
               {filteredTasks.length} of {totalTasks} tasks
@@ -598,6 +662,31 @@ function App() {
             >
               Reset
             </button>
+          </div>
+
+          {/* Version 1.9: Sorting control */}
+          <div className="task-sorting">
+            <label htmlFor="task-sort">
+              <span className="sort-icon">↕</span>
+              Sort tasks:
+            </label>
+
+            <select
+              id="task-sort"
+              value={sortOption}
+              onChange={(event) => setSortOption(event.target.value)}
+              aria-label="Sort tasks"
+            >
+              {SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+
+            <span className="sort-result">
+              Showing {filteredTasks.length} tasks
+            </span>
           </div>
 
           <div className="task-list">
@@ -766,7 +855,7 @@ function App() {
 
         <footer className="app-footer">
           <p>DevTrack — Build consistently. Improve every day.</p>
-          <span>Version 1.8</span>
+          <span>Version 1.9</span>
         </footer>
       </main>
     </div>
