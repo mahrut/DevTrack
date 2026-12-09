@@ -8,6 +8,7 @@ const INITIAL_TASKS = [
   {
     id: 1,
     title: 'Complete React fundamentals',
+    description: 'Review components, props, state, and hooks.',
     category: 'Learning',
     priority: 'High',
     dueDate: '',
@@ -16,6 +17,7 @@ const INITIAL_TASKS = [
   {
     id: 2,
     title: 'Build a personal portfolio',
+    description: 'Create and deploy a responsive portfolio website.',
     category: 'Development',
     priority: 'High',
     dueDate: '',
@@ -24,6 +26,7 @@ const INITIAL_TASKS = [
   {
     id: 3,
     title: 'Practice JavaScript problems',
+    description: 'Solve coding challenges and review the solutions.',
     category: 'Practice',
     priority: 'Medium',
     dueDate: '',
@@ -133,6 +136,7 @@ function App() {
 
       return parsedTasks.map((task) => ({
         ...task,
+        description: typeof task.description === 'string' ? task.description : '',
         priority: PRIORITIES.includes(task.priority)
           ? task.priority
           : 'Medium',
@@ -150,6 +154,7 @@ function App() {
 
   // Add task form
   const [taskTitle, setTaskTitle] = useState('');
+  const [taskDescription, setTaskDescription] = useState('');
   const [taskCategory, setTaskCategory] = useState('Development');
   const [taskPriority, setTaskPriority] = useState('Medium');
   const [taskDueDate, setTaskDueDate] = useState('');
@@ -157,6 +162,7 @@ function App() {
   // Edit task form
   const [editingTaskId, setEditingTaskId] = useState(null);
   const [editTitle, setEditTitle] = useState('');
+  const [editDescription, setEditDescription] = useState('');
   const [editCategory, setEditCategory] = useState('Development');
   const [editPriority, setEditPriority] = useState('Medium');
   const [editDueDate, setEditDueDate] = useState('');
@@ -214,9 +220,8 @@ function App() {
     const normalizedSearch = searchTerm.trim().toLowerCase();
 
     const filtered = tasks.filter((task) => {
-      const matchesSearch = task.title
-        .toLowerCase()
-        .includes(normalizedSearch);
+      const searchableText = `${task.title} ${task.description || ''}`.toLowerCase();
+      const matchesSearch = searchableText.includes(normalizedSearch);
 
       const matchesCategory =
         categoryFilter === 'All' || task.category === categoryFilter;
@@ -375,6 +380,7 @@ function App() {
     const newTask = {
       id: Date.now(),
       title: trimmedTitle,
+      description: taskDescription.trim(),
       category: taskCategory,
       priority: taskPriority,
       dueDate: taskDueDate,
@@ -384,6 +390,7 @@ function App() {
     setTasks((currentTasks) => [...currentTasks, newTask]);
 
     setTaskTitle('');
+    setTaskDescription('');
     setTaskCategory('Development');
     setTaskPriority('Medium');
     setTaskDueDate('');
@@ -413,6 +420,7 @@ function App() {
   const startEdit = (task) => {
     setEditingTaskId(task.id);
     setEditTitle(task.title);
+    setEditDescription(task.description || '');
     setEditCategory(task.category);
     setEditPriority(task.priority || 'Medium');
     setEditDueDate(task.dueDate || '');
@@ -422,6 +430,7 @@ function App() {
   const cancelEdit = () => {
     setEditingTaskId(null);
     setEditTitle('');
+    setEditDescription('');
     setEditCategory('Development');
     setEditPriority('Medium');
     setEditDueDate('');
@@ -440,6 +449,7 @@ function App() {
           ? {
               ...task,
               title: trimmedTitle,
+              description: editDescription.trim(),
               category: editCategory,
               priority: editPriority,
               dueDate: editDueDate,
@@ -484,7 +494,7 @@ function App() {
 
         <div className="sidebar-footer">
           <p>Stay focused. Keep building.</p>
-          <span>DevTrack v2.0</span>
+          <span>DevTrack v2.1</span>
         </div>
       </aside>
 
@@ -735,7 +745,7 @@ function App() {
           <div className="section-heading">
             <div>
               <h2>Add a New Task</h2>
-              <p>Create a task, assign priority, and set a deadline.</p>
+              <p>Add a task with notes, priority, and a deadline.</p>
             </div>
           </div>
 
@@ -747,6 +757,15 @@ function App() {
               placeholder="What do you need to work on?"
               aria-label="Task title"
               required
+            />
+
+            <textarea
+              className="task-description-input"
+              value={taskDescription}
+              onChange={(event) => setTaskDescription(event.target.value)}
+              placeholder="Add task notes or a description (optional)..."
+              aria-label="Task description"
+              rows="2"
             />
 
             <select
@@ -804,7 +823,7 @@ function App() {
               type="search"
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
-              placeholder="Search tasks by title..."
+              placeholder="Search by title or description..."
               aria-label="Search tasks"
               className="task-search-input"
             />
@@ -919,6 +938,15 @@ function App() {
                         autoFocus
                       />
 
+                      <textarea
+                        className="edit-task-description"
+                        value={editDescription}
+                        onChange={(event) => setEditDescription(event.target.value)}
+                        placeholder="Add task notes or a description (optional)..."
+                        aria-label="Edit task description"
+                        rows="3"
+                      />
+
                       <select
                         value={editCategory}
                         onChange={(event) =>
@@ -992,6 +1020,10 @@ function App() {
                         <span className="task-category">
                           {task.category}
                         </span>
+
+                        {task.description && (
+                          <p className="task-description">{task.description}</p>
+                        )}
 
                         <span className="task-deadline">
                           <span aria-hidden="true">◷</span>
@@ -1079,7 +1111,7 @@ function App() {
 
         <footer className="app-footer">
           <p>DevTrack — Build consistently. Improve every day.</p>
-          <span>Version 2.0</span>
+          <span>Version 2.1</span>
         </footer>
       </main>
     </div>
