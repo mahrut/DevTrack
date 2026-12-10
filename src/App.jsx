@@ -177,6 +177,28 @@ function App() {
   // Sorting
   const [sortOption, setSortOption] = useState('newest');
 
+  // Version 2.3: persistent dashboard theme
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem('devtrack-theme') === 'dark' ? 'dark' : 'light';
+    } catch (error) {
+      console.error('Failed to load theme:', error);
+      return 'light';
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('devtrack-theme', theme);
+    } catch (error) {
+      console.error('Failed to save theme:', error);
+    }
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((currentTheme) => currentTheme === 'light' ? 'dark' : 'light');
+  };
+
   // Version 2.2: selected task for the details modal
   const [viewingTaskId, setViewingTaskId] = useState(null);
   const viewingTask = tasks.find((task) => task.id === viewingTaskId) || null;
@@ -486,7 +508,7 @@ function App() {
   };
 
   return (
-    <div className="app-container">
+    <div className="app-container" data-theme={theme}>
       <aside className="sidebar">
         <div className="logo">
           <div className="logo-icon">D</div>
@@ -518,7 +540,7 @@ function App() {
 
         <div className="sidebar-footer">
           <p>Stay focused. Keep building.</p>
-          <span>DevTrack v2.2</span>
+          <span>DevTrack v2.3</span>
         </div>
       </aside>
 
@@ -528,7 +550,20 @@ function App() {
             <p className="header-subtitle">Developer Productivity</p>
             <h1>Dashboard</h1>
           </div>
-          <div className="user-avatar">M</div>
+          <div className="header-actions">
+            <button
+              type="button"
+              className="theme-toggle-button"
+              onClick={toggleTheme}
+              aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
+              aria-pressed={theme === 'dark'}
+              title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
+            >
+              <span aria-hidden="true">{theme === 'light' ? '☾' : '☀'}</span>
+              <span>{theme === 'light' ? 'Dark mode' : 'Light mode'}</span>
+            </button>
+            <div className="user-avatar">M</div>
+          </div>
         </header>
 
         <section className="welcome-section">
@@ -1232,7 +1267,7 @@ function App() {
 
         <footer className="app-footer">
           <p>DevTrack — Build consistently. Improve every day.</p>
-          <span>Version 2.2</span>
+          <span>Version 2.3</span>
         </footer>
       </main>
     </div>

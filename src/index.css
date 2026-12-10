@@ -1546,3 +1546,253 @@ body.task-modal-open {
   }
 }
 
+/* ==========================================
+   Version 2.3 - Dashboard Theme and Dark Mode
+   Append this block to the END of src/index.css
+========================================== */
+
+.app-container {
+  --dt-page: #f5f7fb;
+  --dt-surface: #ffffff;
+  --dt-surface-soft: #f7f8fc;
+  --dt-text: #202b3c;
+  --dt-text-secondary: #667085;
+  --dt-muted: #98a2b3;
+  --dt-border: #e7ebf2;
+  --dt-input: #ffffff;
+  --dt-shadow: 0 8px 24px rgba(20, 32, 55, 0.06);
+  min-height: 100vh;
+  background: var(--dt-page);
+  color: var(--dt-text);
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+.app-container[data-theme="dark"] {
+  color-scheme: dark;
+  --dt-page: #111827;
+  --dt-surface: #1f2937;
+  --dt-surface-soft: #273449;
+  --dt-text: #f3f4f6;
+  --dt-text-secondary: #c0cad8;
+  --dt-muted: #9aa8ba;
+  --dt-border: #37465b;
+  --dt-input: #182334;
+  --dt-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+
+/* Main layout and navigation */
+.app-container[data-theme="dark"] .sidebar,
+.app-container[data-theme="dark"] .main-content {
+  background: var(--dt-surface);
+  color: var(--dt-text);
+}
+
+.app-container[data-theme="dark"] .sidebar {
+  border-color: var(--dt-border);
+}
+
+.app-container[data-theme="dark"] .sidebar h2,
+.app-container[data-theme="dark"] .top-header h1,
+.app-container[data-theme="dark"] .section-heading h2,
+.app-container[data-theme="dark"] .welcome-section h2,
+.app-container[data-theme="dark"] .analytics-panel h3,
+.app-container[data-theme="dark"] .task-details h3,
+.app-container[data-theme="dark"] .stat-card h2,
+.app-container[data-theme="dark"] .analytics-card h3 {
+  color: var(--dt-text);
+}
+
+.app-container[data-theme="dark"] .nav-link,
+.app-container[data-theme="dark"] .sidebar-footer,
+.app-container[data-theme="dark"] .header-subtitle,
+.app-container[data-theme="dark"] .section-heading p,
+.app-container[data-theme="dark"] .welcome-section p,
+.app-container[data-theme="dark"] .stat-card p,
+.app-container[data-theme="dark"] .stat-card span,
+.app-container[data-theme="dark"] .analytics-card p,
+.app-container[data-theme="dark"] .analytics-card-heading,
+.app-container[data-theme="dark"] .analytics-panel-heading span,
+.app-container[data-theme="dark"] .breakdown-caption,
+.app-container[data-theme="dark"] .task-category,
+.app-container[data-theme="dark"] .task-deadline,
+.app-container[data-theme="dark"] .sort-result,
+.app-container[data-theme="dark"] .progress-description,
+.app-container[data-theme="dark"] .app-footer {
+  color: var(--dt-text-secondary);
+}
+
+.app-container[data-theme="dark"] .nav-link:hover,
+.app-container[data-theme="dark"] .nav-link.active {
+  background: var(--dt-surface-soft);
+  color: #aab8ff;
+}
+
+/* Cards, panels, task rows, and progress areas */
+.app-container[data-theme="dark"] .stat-card,
+.app-container[data-theme="dark"] .analytics-card,
+.app-container[data-theme="dark"] .analytics-panel,
+.app-container[data-theme="dark"] .task-item,
+.app-container[data-theme="dark"] .progress-section,
+.app-container[data-theme="dark"] .deadline-card,
+.app-container[data-theme="dark"] .task-modal-info-item {
+  background: var(--dt-surface);
+  border-color: var(--dt-border);
+  color: var(--dt-text);
+  box-shadow: var(--dt-shadow);
+}
+
+.app-container[data-theme="dark"] .welcome-section {
+  background: #263653;
+  color: #f3f4f6;
+}
+
+.app-container[data-theme="dark"] .welcome-section h2,
+.app-container[data-theme="dark"] .welcome-section p {
+  color: #f3f4f6;
+}
+
+.app-container[data-theme="dark"] .analytics-progress-track,
+.app-container[data-theme="dark"] .breakdown-track,
+.app-container[data-theme="dark"] .progress-track {
+  background: #3a485d;
+}
+
+.app-container[data-theme="dark"] .breakdown-label,
+.app-container[data-theme="dark"] .task-modal-info-item strong {
+  color: var(--dt-text-secondary);
+}
+
+.app-container[data-theme="dark"] .deadline-attention-item {
+  border-color: var(--dt-border);
+}
+
+.app-container[data-theme="dark"] .deadline-attention-item strong {
+  color: var(--dt-text);
+}
+
+.app-container[data-theme="dark"] .deadline-attention-item span {
+  color: var(--dt-text-secondary);
+}
+
+/* Inputs and controls */
+.app-container[data-theme="dark"] input,
+.app-container[data-theme="dark"] select,
+.app-container[data-theme="dark"] textarea,
+.app-container[data-theme="dark"] .task-description-input,
+.app-container[data-theme="dark"] .edit-task-description {
+  background-color: var(--dt-input);
+  border-color: var(--dt-border);
+  color: var(--dt-text);
+}
+
+.app-container[data-theme="dark"] input::placeholder,
+.app-container[data-theme="dark"] textarea::placeholder {
+  color: var(--dt-muted);
+}
+
+.app-container[data-theme="dark"] select option {
+  background: var(--dt-surface);
+  color: var(--dt-text);
+}
+
+.app-container[data-theme="dark"] .task-filters,
+.app-container[data-theme="dark"] .task-sorting {
+  color: var(--dt-text-secondary);
+}
+
+.app-container[data-theme="dark"] .task-description,
+.app-container[data-theme="dark"] .task-modal-description {
+  background: var(--dt-surface-soft);
+  color: var(--dt-text-secondary);
+}
+
+.app-container[data-theme="dark"] .task-modal-description {
+  border-color: var(--dt-border);
+}
+
+.app-container[data-theme="dark"] .empty-state,
+.app-container[data-theme="dark"] .analytics-empty {
+  color: var(--dt-text-secondary);
+}
+
+/* Task modal */
+.app-container[data-theme="dark"] .task-details-modal {
+  background: var(--dt-surface);
+  color: var(--dt-text);
+}
+
+.app-container[data-theme="dark"] .task-modal-header h2 {
+  color: var(--dt-text);
+}
+
+.app-container[data-theme="dark"] .task-modal-content,
+.app-container[data-theme="dark"] .task-modal-actions,
+.app-container[data-theme="dark"] .task-modal-badges {
+  border-color: var(--dt-border);
+}
+
+.app-container[data-theme="dark"] .task-modal-close {
+  background: var(--dt-surface-soft);
+  color: var(--dt-text);
+}
+
+.app-container[data-theme="dark"] .task-modal-label {
+  color: var(--dt-muted);
+}
+
+/* Theme toggle */
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.theme-toggle-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 13px;
+  border: 1px solid #dce2ea;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #344054;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.theme-toggle-button:hover {
+  background: #f1f4fa;
+  border-color: #aeb9cc;
+}
+
+.theme-toggle-button span:first-child {
+  font-size: 17px;
+  line-height: 1;
+}
+
+.app-container[data-theme="dark"] .theme-toggle-button {
+  background: #273449;
+  border-color: var(--dt-border);
+  color: #f3f4f6;
+}
+
+.app-container[data-theme="dark"] .theme-toggle-button:hover {
+  background: #34445d;
+}
+
+@media (max-width: 600px) {
+  .header-actions {
+    gap: 8px;
+  }
+
+  .theme-toggle-button {
+    min-height: 36px;
+    padding: 7px 9px;
+    font-size: 12px;
+  }
+}
