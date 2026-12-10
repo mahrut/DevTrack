@@ -56,6 +56,19 @@ const priorityRank = {
   Low: 1,
 };
 
+const PROFILE_STORAGE_KEY = 'devtrack-profile';
+const DEFAULT_PROFILE = {
+  name: 'Developer',
+  role: 'Software Developer',
+  bio: 'Building projects, learning new skills, and making consistent progress.',
+};
+
+const getInitials = (name) => {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return 'D';
+  return words.slice(0, 2).map((word) => word[0].toUpperCase()).join('');
+};
+
 // Use local calendar dates rather than UTC date conversion.
 const getTodayString = () => {
   const today = new Date();
@@ -195,6 +208,57 @@ function App() {
     }
   }, [theme]);
 
+  // Version 2.4: editable profile and dashboard personalization
+  const [profile, setProfile] = useState(() => {
+    try {
+      const savedProfile = localStorage.getItem(PROFILE_STORAGE_KEY);
+      if (!savedProfile) return DEFAULT_PROFILE;
+      const parsedProfile = JSON.parse(savedProfile);
+      return {
+        name: typeof parsedProfile.name === 'string' ? parsedProfile.name : DEFAULT_PROFILE.name,
+        role: typeof parsedProfile.role === 'string' ? parsedProfile.role : DEFAULT_PROFILE.role,
+        bio: typeof parsedProfile.bio === 'string' ? parsedProfile.bio : DEFAULT_PROFILE.bio,
+      };
+    } catch (error) {
+      console.error('Failed to load profile:', error);
+      return DEFAULT_PROFILE;
+    }
+  });
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [profileNameDraft, setProfileNameDraft] = useState(profile.name);
+  const [profileRoleDraft, setProfileRoleDraft] = useState(profile.role);
+  const [profileBioDraft, setProfileBioDraft] = useState(profile.bio);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+    } catch (error) {
+      console.error('Failed to save profile:', error);
+    }
+  }, [profile]);
+
+  const openProfileEditor = () => {
+    setProfileNameDraft(profile.name);
+    setProfileRoleDraft(profile.role);
+    setProfileBioDraft(profile.bio);
+    setIsProfileModalOpen(true);
+  };
+
+  const closeProfileEditor = () => setIsProfileModalOpen(false);
+
+  const saveProfile = (event) => {
+    event.preventDefault();
+    const trimmedName = profileNameDraft.trim();
+    if (!trimmedName) return;
+
+    setProfile({
+      name: trimmedName,
+      role: profileRoleDraft.trim() || DEFAULT_PROFILE.role,
+      bio: profileBioDraft.trim(),
+    });
+    closeProfileEditor();
+  };
+
   const toggleTheme = () => {
     setTheme((currentTheme) => currentTheme === 'light' ? 'dark' : 'light');
   };
@@ -221,6 +285,23 @@ function App() {
       document.body.classList.remove('task-modal-open');
     };
   }, [viewingTask]);
+
+  // Close the profile editor with Escape and prevent background scrolling.
+  useEffect(() => {
+    if (!isProfileModalOpen) return undefined;
+
+    const handleProfileKeyDown = (event) => {
+      if (event.key === 'Escape') closeProfileEditor();
+    };
+
+    window.addEventListener('keydown', handleProfileKeyDown);
+    document.body.classList.add('task-modal-open');
+
+    return () => {
+      window.removeEventListener('keydown', handleProfileKeyDown);
+      document.body.classList.remove('task-modal-open');
+    };
+  }, [isProfileModalOpen]);
 
   // Persist tasks
   useEffect(() => {
@@ -540,7 +621,7 @@ function App() {
 
         <div className="sidebar-footer">
           <p>Stay focused. Keep building.</p>
-          <span>DevTrack v2.3</span>
+          <span>DevTrack v2.4</span>
         </div>
       </aside>
 
@@ -562,16 +643,26 @@ function App() {
               <span aria-hidden="true">{theme === 'light' ? '☾' : '☀'}</span>
               <span>{theme === 'light' ? 'Dark mode' : 'Light mode'}</span>
             </button>
-            <div className="user-avatar">M</div>
+            <button
+              type="button"
+              className="profile-edit-trigger"
+              onClick={openProfileEditor}
+              aria-label="Edit your profile"
+              title="Edit your profile"
+            >
+              <span className="user-avatar">{getInitials(profile.name)}</span>
+              <span className="profile-trigger-label">Edit profile</span>
+            </button>
           </div>
         </header>
 
         <section className="welcome-section">
           <div>
             <p className="welcome-label">YOUR WORKSPACE</p>
-            <h2>Welcome back, Developer!</h2>
+            <h2>Welcome back, {profile.name}!</h2>
+            <p className="welcome-role">{profile.role}</p>
             <p>
-              Plan your work, manage deadlines, and make consistent progress.
+              {profile.bio || 'Plan your work, manage deadlines, and make consistent progress.'}
             </p>
           </div>
           <div className="welcome-icon">✦</div>
@@ -1236,6 +1327,94 @@ function App() {
           </div>
         )}
 
+        {/* Version 2.4: Profile editor modal */}
+        {isProfileModalOpen && (
+          <div
+            className="profile-modal-backdrop"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) closeProfileEditor();
+            }}
+          >
+            <section
+              className="profile-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="profile-modal-title"
+            >
+              <div className="profile-modal-header">
+                <div>
+                  <p className="profile-modal-eyebrow">YOUR WORKSPACE</p>
+                  <h2 id="profile-modal-title">Personalize your profile</h2>
+                  <p>Update how your information appears on the dashboard.</p>
+                </div>
+                <button
+                  type="button"
+                  className="task-modal-close"
+                  onClick={closeProfileEditor}
+                  aria-label="Close profile editor"
+                >
+                  ×
+                </button>
+              </div>
+
+              <div className="profile-preview">
+                <span className="profile-preview-avatar">{getInitials(profileNameDraft || 'Developer')}</span>
+                <div>
+                  <strong>{profileNameDraft.trim() || 'Your name'}</strong>
+                  <span>{profileRoleDraft.trim() || 'Your role'}</span>
+                </div>
+              </div>
+
+              <form className="profile-form" onSubmit={saveProfile}>
+                <label>
+                  Display name
+                  <input
+                    type="text"
+                    value={profileNameDraft}
+                    onChange={(event) => setProfileNameDraft(event.target.value)}
+                    placeholder="Enter your name"
+                    maxLength={50}
+                    required
+                    autoFocus
+                  />
+                </label>
+
+                <label>
+                  Professional role
+                  <input
+                    type="text"
+                    value={profileRoleDraft}
+                    onChange={(event) => setProfileRoleDraft(event.target.value)}
+                    placeholder="e.g. Software Developer"
+                    maxLength={70}
+                  />
+                </label>
+
+                <label>
+                  Short bio / workspace message
+                  <textarea
+                    value={profileBioDraft}
+                    onChange={(event) => setProfileBioDraft(event.target.value)}
+                    placeholder="Write a short introduction or motivation..."
+                    rows="3"
+                    maxLength={180}
+                  />
+                  <span className="profile-character-count">{profileBioDraft.length}/180</span>
+                </label>
+
+                <div className="profile-form-actions">
+                  <button type="button" className="cancel-button" onClick={closeProfileEditor}>
+                    Cancel
+                  </button>
+                  <button type="submit" className="save-button">
+                    Save profile
+                  </button>
+                </div>
+              </form>
+            </section>
+          </div>
+        )}
+
         {/* Progress */}
         <section className="progress-section" id="progress">
           <div className="section-heading">
@@ -1267,7 +1446,7 @@ function App() {
 
         <footer className="app-footer">
           <p>DevTrack — Build consistently. Improve every day.</p>
-          <span>Version 2.3</span>
+          <span>Version 2.4</span>
         </footer>
       </main>
     </div>
