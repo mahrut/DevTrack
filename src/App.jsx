@@ -63,6 +63,17 @@ const DEFAULT_PROFILE = {
   bio: 'Building projects, learning new skills, and making consistent progress.',
 };
 
+const PREFERENCES_STORAGE_KEY = 'devtrack-preferences';
+const NOTIFICATION_READ_KEY = 'devtrack-notification-read';
+const NOTIFICATION_DISMISSED_KEY = 'devtrack-notification-dismissed';
+const DEFAULT_PREFERENCES = {
+  showWelcome: true,
+  showStatistics: true,
+  showAnalytics: true,
+  showDeadlines: true,
+  showProgress: true,
+};
+
 const getInitials = (name) => {
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return 'D';
@@ -259,6 +270,115 @@ function App() {
     closeProfileEditor();
   };
 
+  // Version 2.5: dashboard visibility preferences
+  const [preferences, setPreferences] = useState(() => {
+    try {
+      const savedPreferences = localStorage.getItem(PREFERENCES_STORAGE_KEY);
+      if (!savedPreferences) return DEFAULT_PREFERENCES;
+      const parsedPreferences = JSON.parse(savedPreferences);
+      return Object.fromEntries(
+        Object.keys(DEFAULT_PREFERENCES).map((key) => [
+          key,
+          typeof parsedPreferences[key] === 'boolean'
+            ? parsedPreferences[key]
+            : DEFAULT_PREFERENCES[key],
+        ])
+      );
+    } catch (error) {
+      console.error('Failed to load dashboard preferences:', error);
+      return DEFAULT_PREFERENCES;
+    }
+  });
+  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
+
+  // Version 2.6: in-app deadline reminders and notification history
+  const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false);
+  const [readNotificationIds, setReadNotificationIds] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(NOTIFICATION_READ_KEY) || '[]');
+      return Array.isArray(saved) ? saved : [];
+    } catch (error) {
+      console.error('Failed to load read notifications:', error);
+      return [];
+    }
+  });
+  const [dismissedNotificationIds, setDismissedNotificationIds] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(NOTIFICATION_DISMISSED_KEY) || '[]');
+      return Array.isArray(saved) ? saved : [];
+    } catch (error) {
+      console.error('Failed to load dismissed notifications:', error);
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify(preferences));
+    } catch (error) {
+      console.error('Failed to save dashboard preferences:', error);
+    }
+  }, [preferences]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(NOTIFICATION_READ_KEY, JSON.stringify(readNotificationIds));
+    } catch (error) {
+      console.error('Failed to save read notifications:', error);
+    }
+  }, [readNotificationIds]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(NOTIFICATION_DISMISSED_KEY, JSON.stringify(dismissedNotificationIds));
+    } catch (error) {
+      console.error('Failed to save dismissed notifications:', error);
+    }
+  }, [dismissedNotificationIds]);
+
+  const closeNotifications = () => setIsNotificationModalOpen(false);
+  const markAllNotificationsRead = () => {
+    setReadNotificationIds((current) => [
+      ...new Set([...current, ...notifications.map((notification) => notification.id)]),
+    ]);
+  };
+  const dismissNotification = (notificationId) => {
+    setDismissedNotificationIds((current) => [...new Set([...current, notificationId])]);
+  };
+
+  const closeSettings = () => setIsSettingsModalOpen(false);
+  const resetPreferences = () => setPreferences(DEFAULT_PREFERENCES);
+
+  // Close settings with Escape and prevent background scrolling.
+  useEffect(() => {
+    if (!isSettingsModalOpen) return undefined;
+
+    const handleSettingsKeyDown = (event) => {
+      if (event.key === 'Escape') closeSettings();
+    };
+
+    window.addEventListener('keydown', handleSettingsKeyDown);
+    document.body.classList.add('task-modal-open');
+
+    return () => {
+      window.removeEventListener('keydown', handleSettingsKeyDown);
+      document.body.classList.remove('task-modal-open');
+    };
+  }, [isSettingsModalOpen]);
+
+  useEffect(() => {
+    if (!isNotificationModalOpen) return undefined;
+    const handleNotificationKeyDown = (event) => {
+      if (event.key === 'Escape') closeNotifications();
+    };
+    window.addEventListener('keydown', handleNotificationKeyDown);
+    document.body.classList.add('task-modal-open');
+    return () => {
+      window.removeEventListener('keydown', handleNotificationKeyDown);
+      document.body.classList.remove('task-modal-open');
+    };
+  }, [isNotificationModalOpen]);
+
   const toggleTheme = () => {
     setTheme((currentTheme) => currentTheme === 'light' ? 'dark' : 'light');
   };
@@ -340,6 +460,56 @@ function App() {
   const noDeadlineTasks = tasks.filter(
     (task) => !task.done && !task.dueDate
   );
+
+  // Build reminders from active tasks. Notifications update when tasks or dates change.
+  const notifications = useMemo(() => tasks
+    .filter((task) => !task.done && task.dueDate)
+    .map((task) => {
+      const difference = getDateDifference(task.dueDate);
+      if (difference < 0) {
+        return {
+          id: `${task.id}-overdue-${task.dueDate}`,
+          taskId: task.id,
+          type: 'overdue',
+          title: 'Task is overdue',
+          message: `“${task.title}” was due ${formatDate(task.dueDate)}.`,
+          dueDate: task.dueDate,
+          priority: task.priority,
+        };
+      }
+      if (difference === 0) {
+        return {
+          id: `${task.id}-today-${task.dueDate}`,
+          taskId: task.id,
+          type: 'today',
+          title: 'Task due today',
+          message: `“${task.title}” needs your attention today.`,
+          dueDate: task.dueDate,
+          priority: task.priority,
+        };
+      }
+      if (difference <= 3) {
+        return {
+          id: `${task.id}-soon-${task.dueDate}`,
+          taskId: task.id,
+          type: 'upcoming',
+          title: difference === 1 ? 'Task due tomorrow' : 'Upcoming deadline',
+          message: `“${task.title}” is due ${difference === 1 ? 'tomorrow' : `in ${difference} days`}.`,
+          dueDate: task.dueDate,
+          priority: task.priority,
+        };
+      }
+      return null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate)), [tasks]);
+
+  const visibleNotifications = notifications.filter(
+    (notification) => !dismissedNotificationIds.includes(notification.id)
+  );
+  const unreadNotificationCount = visibleNotifications.filter(
+    (notification) => !readNotificationIds.includes(notification.id)
+  ).length;
 
   // Search, filter and sort
   const filteredTasks = useMemo(() => {
@@ -605,23 +775,29 @@ function App() {
             <span>✓</span>
             My Tasks
           </a>
-          <a href="#analytics" className="nav-link">
-            <span>▥</span>
-            Analytics
-          </a>
-          <a href="#deadlines" className="nav-link">
-            <span>◷</span>
-            Deadlines
-          </a>
-          <a href="#progress" className="nav-link">
-            <span>◴</span>
-            Progress
-          </a>
+          {preferences.showAnalytics && (
+            <a href="#analytics" className="nav-link">
+              <span>▥</span>
+              Analytics
+            </a>
+          )}
+          {preferences.showDeadlines && (
+            <a href="#deadlines" className="nav-link">
+              <span>◷</span>
+              Deadlines
+            </a>
+          )}
+          {preferences.showProgress && (
+            <a href="#progress" className="nav-link">
+              <span>◴</span>
+              Progress
+            </a>
+          )}
         </nav>
 
         <div className="sidebar-footer">
           <p>Stay focused. Keep building.</p>
-          <span>DevTrack v2.4</span>
+          <span>DevTrack v2.6</span>
         </div>
       </aside>
 
@@ -632,6 +808,29 @@ function App() {
             <h1>Dashboard</h1>
           </div>
           <div className="header-actions">
+            <button
+              type="button"
+              className="notification-trigger-button"
+              onClick={() => setIsNotificationModalOpen(true)}
+              aria-label={`Open notifications${unreadNotificationCount ? `, ${unreadNotificationCount} unread` : ''}`}
+              title="Task reminders and notifications"
+            >
+              <span aria-hidden="true">🔔</span>
+              <span>Notifications</span>
+              {unreadNotificationCount > 0 && (
+                <span className="notification-count">{unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}</span>
+              )}
+            </button>
+            <button
+              type="button"
+              className="settings-trigger-button"
+              onClick={() => setIsSettingsModalOpen(true)}
+              aria-label="Open dashboard settings"
+              title="Dashboard settings"
+            >
+              <span aria-hidden="true">⚙</span>
+              <span>Settings</span>
+            </button>
             <button
               type="button"
               className="theme-toggle-button"
@@ -656,6 +855,7 @@ function App() {
           </div>
         </header>
 
+        {preferences.showWelcome && (
         <section className="welcome-section">
           <div>
             <p className="welcome-label">YOUR WORKSPACE</p>
@@ -667,8 +867,10 @@ function App() {
           </div>
           <div className="welcome-icon">✦</div>
         </section>
+        )}
 
         {/* General statistics */}
+        {preferences.showStatistics && (
         <section className="stats-grid" aria-label="Task statistics">
           <article className="stat-card">
             <div className="stat-icon total-icon">▤</div>
@@ -691,8 +893,10 @@ function App() {
             <span>Tasks to complete</span>
           </article>
         </section>
+        )}
 
         {/* Analytics */}
+        {preferences.showAnalytics && (
         <section className="analytics-section" id="analytics">
           <div className="section-heading">
             <div>
@@ -826,8 +1030,10 @@ function App() {
             </div>
           </article>
         </section>
+        )}
 
         {/* Version 2.0: Deadline overview */}
+        {preferences.showDeadlines && (
         <section className="deadline-section" id="deadlines">
           <div className="section-heading">
             <div>
@@ -889,6 +1095,7 @@ function App() {
             )}
           </article>
         </section>
+        )}
 
         {/* Add task */}
         <section className="add-task-section">
@@ -1415,7 +1622,137 @@ function App() {
           </div>
         )}
 
+        {/* Version 2.6: Task reminders and notifications */}
+        {isNotificationModalOpen && (
+          <div
+            className="notifications-modal-backdrop"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) closeNotifications();
+            }}
+          >
+            <section
+              className="notifications-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="notifications-modal-title"
+            >
+              <div className="notifications-modal-header">
+                <div>
+                  <p className="notifications-modal-eyebrow">STAY ON TRACK</p>
+                  <h2 id="notifications-modal-title">Task reminders</h2>
+                  <p>Reminders are generated from your task deadlines.</p>
+                </div>
+                <button type="button" className="task-modal-close" onClick={closeNotifications} aria-label="Close notifications">×</button>
+              </div>
+
+              <div className="notifications-toolbar">
+                <span>{unreadNotificationCount} unread · {visibleNotifications.length} active</span>
+                <button type="button" onClick={markAllNotificationsRead} disabled={unreadNotificationCount === 0}>Mark all as read</button>
+              </div>
+
+              <div className="notification-list">
+                {visibleNotifications.length === 0 ? (
+                  <div className="notifications-empty">
+                    <span aria-hidden="true">✓</span>
+                    <strong>You're all caught up!</strong>
+                    <p>No overdue, due-today, or near-term deadlines right now.</p>
+                  </div>
+                ) : (
+                  visibleNotifications.map((notification) => {
+                    const isRead = readNotificationIds.includes(notification.id);
+                    return (
+                      <article className={`notification-item notification-${notification.type} ${isRead ? 'is-read' : 'is-unread'}`} key={notification.id}>
+                        <span className="notification-status-dot" aria-hidden="true" />
+                        <button
+                          type="button"
+                          className="notification-main"
+                          onClick={() => {
+                            setReadNotificationIds((current) => [...new Set([...current, notification.id])]);
+                            closeNotifications();
+                            setViewingTaskId(notification.taskId);
+                          }}
+                        >
+                          <strong>{notification.title}</strong>
+                          <span>{notification.message}</span>
+                          <small>{formatDate(notification.dueDate)} · {notification.priority} priority</small>
+                        </button>
+                        <button type="button" className="notification-dismiss" onClick={() => dismissNotification(notification.id)} aria-label={`Dismiss ${notification.title}`}>×</button>
+                      </article>
+                    );
+                  })
+                )}
+              </div>
+              <div className="notifications-modal-footer">
+                <span>Overdue, due today, and deadlines within 3 days are shown.</span>
+                <button type="button" className="save-button" onClick={closeNotifications}>Done</button>
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* Version 2.5: Dashboard settings and preferences */}
+        {isSettingsModalOpen && (
+          <div
+            className="settings-modal-backdrop"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) closeSettings();
+            }}
+          >
+            <section
+              className="settings-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="settings-modal-title"
+            >
+              <div className="settings-modal-header">
+                <div>
+                  <p className="settings-modal-eyebrow">WORKSPACE CONTROL</p>
+                  <h2 id="settings-modal-title">Dashboard settings</h2>
+                  <p>Choose which sections appear on your dashboard.</p>
+                </div>
+                <button
+                  type="button"
+                  className="task-modal-close"
+                  onClick={closeSettings}
+                  aria-label="Close dashboard settings"
+                >
+                  ×
+                </button>
+              </div>
+
+              <div className="settings-preference-list">
+                <label className="settings-preference-item">
+                  <span><strong>Welcome section</strong><small>Show your profile greeting and workspace message.</small></span>
+                  <input type="checkbox" checked={preferences.showWelcome} onChange={(event) => setPreferences((current) => ({ ...current, showWelcome: event.target.checked }))} />
+                </label>
+                <label className="settings-preference-item">
+                  <span><strong>Task statistics</strong><small>Show total, completed, and remaining task cards.</small></span>
+                  <input type="checkbox" checked={preferences.showStatistics} onChange={(event) => setPreferences((current) => ({ ...current, showStatistics: event.target.checked }))} />
+                </label>
+                <label className="settings-preference-item">
+                  <span><strong>Analytics</strong><small>Show completion insights and task breakdowns.</small></span>
+                  <input type="checkbox" checked={preferences.showAnalytics} onChange={(event) => setPreferences((current) => ({ ...current, showAnalytics: event.target.checked }))} />
+                </label>
+                <label className="settings-preference-item">
+                  <span><strong>Deadline overview</strong><small>Show overdue, due today, and upcoming tasks.</small></span>
+                  <input type="checkbox" checked={preferences.showDeadlines} onChange={(event) => setPreferences((current) => ({ ...current, showDeadlines: event.target.checked }))} />
+                </label>
+                <label className="settings-preference-item">
+                  <span><strong>Progress section</strong><small>Show your overall task completion progress.</small></span>
+                  <input type="checkbox" checked={preferences.showProgress} onChange={(event) => setPreferences((current) => ({ ...current, showProgress: event.target.checked }))} />
+                </label>
+              </div>
+
+              <div className="settings-modal-footer">
+                <button type="button" className="settings-reset-button" onClick={resetPreferences}>Restore defaults</button>
+                <button type="button" className="save-button" onClick={closeSettings}>Done</button>
+              </div>
+            </section>
+          </div>
+        )}
+
         {/* Progress */}
+        {preferences.showProgress && (
         <section className="progress-section" id="progress">
           <div className="section-heading">
             <div>
@@ -1443,10 +1780,11 @@ function App() {
             {completed} of {totalTasks} tasks completed
           </p>
         </section>
+        )}
 
         <footer className="app-footer">
           <p>DevTrack — Build consistently. Improve every day.</p>
-          <span>Version 2.4</span>
+          <span>Version 2.6</span>
         </footer>
       </main>
     </div>
