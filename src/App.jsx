@@ -312,6 +312,13 @@ function App() {
     }
   });
 
+  // Version 2.7: calendar month and selected day
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const today = new Date();
+    return new Date(today.getFullYear(), today.getMonth(), 1);
+  });
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState(getTodayString);
+
   useEffect(() => {
     try {
       localStorage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify(preferences));
@@ -386,6 +393,36 @@ function App() {
   // Version 2.2: selected task for the details modal
   const [viewingTaskId, setViewingTaskId] = useState(null);
   const viewingTask = tasks.find((task) => task.id === viewingTaskId) || null;
+
+  const calendarDays = useMemo(() => {
+    const year = calendarMonth.getFullYear();
+    const month = calendarMonth.getMonth();
+    const firstWeekday = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    return [
+      ...Array(firstWeekday).fill(null),
+      ...Array.from({ length: daysInMonth }, (_, index) => index + 1),
+    ];
+  }, [calendarMonth]);
+
+  const selectedDateTasks = tasks.filter(
+    (task) => task.dueDate === selectedCalendarDate
+  );
+  const selectedDateLabel = selectedCalendarDate
+    ? formatDate(selectedCalendarDate)
+    : 'Selected day';
+
+  const changeCalendarMonth = (amount) => {
+    setCalendarMonth((current) =>
+      new Date(current.getFullYear(), current.getMonth() + amount, 1)
+    );
+  };
+
+  const goToCalendarToday = () => {
+    const today = new Date();
+    setCalendarMonth(new Date(today.getFullYear(), today.getMonth(), 1));
+    setSelectedCalendarDate(getTodayString());
+  };
 
   const closeTaskDetails = () => setViewingTaskId(null);
 
@@ -775,6 +812,10 @@ function App() {
             <span>✓</span>
             My Tasks
           </a>
+          <a href="#calendar" className="nav-link">
+            <span>▦</span>
+            Calendar
+          </a>
           {preferences.showAnalytics && (
             <a href="#analytics" className="nav-link">
               <span>▥</span>
@@ -797,7 +838,7 @@ function App() {
 
         <div className="sidebar-footer">
           <p>Stay focused. Keep building.</p>
-          <span>DevTrack v2.6</span>
+          <span>DevTrack v2.7</span>
         </div>
       </aside>
 
@@ -1031,6 +1072,92 @@ function App() {
           </article>
         </section>
         )}
+
+        {/* Version 2.7: Task calendar and monthly planning */}
+        <section className="calendar-section" id="calendar">
+          <div className="section-heading">
+            <div>
+              <h2>Task Calendar</h2>
+              <p>Plan your month and see which days have scheduled tasks.</p>
+            </div>
+            <button type="button" className="calendar-today-button" onClick={goToCalendarToday}>
+              Today
+            </button>
+          </div>
+
+          <div className="calendar-layout">
+            <article className="calendar-panel">
+              <div className="calendar-toolbar">
+                <button type="button" className="calendar-nav-button" onClick={() => changeCalendarMonth(-1)} aria-label="Previous month">‹</button>
+                <h3>{calendarMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h3>
+                <button type="button" className="calendar-nav-button" onClick={() => changeCalendarMonth(1)} aria-label="Next month">›</button>
+              </div>
+
+              <div className="calendar-grid calendar-weekdays" aria-hidden="true">
+                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
+                  <span key={day}>{day}</span>
+                ))}
+              </div>
+
+              <div className="calendar-grid calendar-days">
+                {calendarDays.map((day, index) => {
+                  if (day === null) return <span className="calendar-day-empty" key={`empty-${index}`} />;
+                  const dateKey = `${calendarMonth.getFullYear()}-${String(calendarMonth.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                  const dayTasks = tasks.filter((task) => task.dueDate === dateKey);
+                  const isToday = dateKey === getTodayString();
+                  const isSelected = dateKey === selectedCalendarDate;
+                  return (
+                    <button
+                      type="button"
+                      key={dateKey}
+                      className={`calendar-day ${isToday ? 'is-today' : ''} ${isSelected ? 'is-selected' : ''} ${dayTasks.length ? 'has-tasks' : ''}`}
+                      onClick={() => setSelectedCalendarDate(dateKey)}
+                      aria-label={`${formatDate(dateKey)}, ${dayTasks.length} task${dayTasks.length === 1 ? '' : 's'}`}
+                      aria-pressed={isSelected}
+                    >
+                      <span>{day}</span>
+                      {dayTasks.length > 0 && <small>{dayTasks.length}</small>}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="calendar-legend">
+                <span><i className="calendar-legend-today" /> Today</span>
+                <span><i className="calendar-legend-task" /> Scheduled tasks</span>
+              </div>
+            </article>
+
+            <article className="calendar-agenda-panel">
+              <div className="calendar-agenda-heading">
+                <div>
+                  <p>DAILY AGENDA</p>
+                  <h3>{selectedDateLabel}</h3>
+                </div>
+                <span>{selectedDateTasks.length} task{selectedDateTasks.length === 1 ? '' : 's'}</span>
+              </div>
+              {selectedDateTasks.length === 0 ? (
+                <div className="calendar-agenda-empty">
+                  <span aria-hidden="true">▢</span>
+                  <strong>No tasks scheduled</strong>
+                  <p>Select another date or add a task with this due date.</p>
+                </div>
+              ) : (
+                <div className="calendar-agenda-list">
+                  {selectedDateTasks.map((task) => (
+                    <button type="button" className={`calendar-agenda-task ${task.done ? 'is-complete' : ''}`} key={task.id} onClick={() => setViewingTaskId(task.id)}>
+                      <span className="calendar-agenda-task-status">{task.done ? '✓' : '○'}</span>
+                      <span className="calendar-agenda-task-copy">
+                        <strong>{task.title}</strong>
+                        <small>{task.category} · {task.priority} priority</small>
+                      </span>
+                      <span className={`priority-badge priority-${task.priority.toLowerCase()}`}>{task.priority}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </article>
+          </div>
+        </section>
 
         {/* Version 2.0: Deadline overview */}
         {preferences.showDeadlines && (
@@ -1784,7 +1911,7 @@ function App() {
 
         <footer className="app-footer">
           <p>DevTrack — Build consistently. Improve every day.</p>
-          <span>Version 2.6</span>
+          <span>Version 2.7</span>
         </footer>
       </main>
     </div>
