@@ -169,6 +169,14 @@ function App() {
           : 'Development',
         dueDate: typeof task.dueDate === 'string' ? task.dueDate : '',
         done: Boolean(task.done),
+        dependencyIds: Array.isArray(task.dependencyIds) ? task.dependencyIds : [],
+        subtasks: Array.isArray(task.subtasks)
+          ? task.subtasks.map((subtask) => ({
+              id: subtask.id ?? `${task.id}-${Math.random().toString(36).slice(2, 8)}`,
+              title: typeof subtask.title === 'string' ? subtask.title : '',
+              done: Boolean(subtask.done),
+            })).filter((subtask) => subtask.title.trim())
+          : [],
       }));
     } catch (error) {
       console.error('Failed to load tasks:', error);
@@ -328,6 +336,10 @@ function App() {
   const [calendarTaskPriority, setCalendarTaskPriority] = useState('Medium');
   const [calendarTaskDueDate, setCalendarTaskDueDate] = useState(getTodayString);
 
+  // Version 2.9: task dependencies and subtasks.
+  const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
+  const [dependencyCandidateId, setDependencyCandidateId] = useState('');
+
   useEffect(() => {
     try {
       localStorage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify(preferences));
@@ -475,6 +487,8 @@ function App() {
         priority: calendarTaskPriority,
         dueDate: calendarTaskDueDate,
         done: false,
+        dependencyIds: [],
+        subtasks: [],
       };
       setTasks((currentTasks) => [...currentTasks, newTask]);
     }
@@ -779,6 +793,8 @@ function App() {
       priority: taskPriority,
       dueDate: taskDueDate,
       done: false,
+      dependencyIds: [],
+      subtasks: [],
     };
 
     setTasks((currentTasks) => [...currentTasks, newTask]);
@@ -790,10 +806,84 @@ function App() {
     setTaskDueDate('');
   };
 
+  // Version 2.9: dependency and subtask helpers.
+  const getTaskById = (taskId) => tasks.find((task) => String(task.id) === String(taskId));
+
+  const taskHasDependencyPath = (startTaskId, targetTaskId, visited = new Set()) => {
+    if (String(startTaskId) === String(targetTaskId)) return true;
+    if (visited.has(String(startTaskId))) return false;
+    visited.add(String(startTaskId));
+    const current = getTaskById(startTaskId);
+    return (current?.dependencyIds || []).some((dependencyId) =>
+      taskHasDependencyPath(dependencyId, targetTaskId, visited)
+    );
+  };
+
+  const addDependency = () => {
+    if (!viewingTask || !dependencyCandidateId) return;
+    const candidate = getTaskById(dependencyCandidateId);
+    if (!candidate || String(candidate.id) === String(viewingTask.id)) return;
+    if ((viewingTask.dependencyIds || []).some((id) => String(id) === String(candidate.id))) return;
+    if (taskHasDependencyPath(candidate.id, viewingTask.id)) {
+      window.alert('This dependency would create a cycle. Choose a different task.');
+      return;
+    }
+    setTasks((current) => current.map((task) =>
+      task.id === viewingTask.id
+        ? { ...task, dependencyIds: [...(task.dependencyIds || []), candidate.id] }
+        : task
+    ));
+    setDependencyCandidateId('');
+  };
+
+  const removeDependency = (dependencyId) => {
+    if (!viewingTask) return;
+    setTasks((current) => current.map((task) =>
+      task.id === viewingTask.id
+        ? { ...task, dependencyIds: (task.dependencyIds || []).filter((id) => String(id) !== String(dependencyId)) }
+        : task
+    ));
+  };
+
+  const addSubtask = (event) => {
+    event.preventDefault();
+    const title = newSubtaskTitle.trim();
+    if (!viewingTask || !title) return;
+    setTasks((current) => current.map((task) =>
+      task.id === viewingTask.id
+        ? { ...task, subtasks: [...(task.subtasks || []), { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, title, done: false }] }
+        : task
+    ));
+    setNewSubtaskTitle('');
+  };
+
+  const toggleSubtask = (subtaskId) => {
+    if (!viewingTask) return;
+    setTasks((current) => current.map((task) =>
+      task.id === viewingTask.id
+        ? { ...task, subtasks: (task.subtasks || []).map((subtask) => subtask.id === subtaskId ? { ...subtask, done: !subtask.done } : subtask) }
+        : task
+    ));
+  };
+
+  const deleteSubtask = (subtaskId) => {
+    if (!viewingTask) return;
+    setTasks((current) => current.map((task) =>
+      task.id === viewingTask.id
+        ? { ...task, subtasks: (task.subtasks || []).filter((subtask) => subtask.id !== subtaskId) }
+        : task
+    ));
+  };
+
   // Delete task
   const deleteTask = (taskId) => {
     setTasks((currentTasks) =>
-      currentTasks.filter((task) => task.id !== taskId)
+      currentTasks
+        .filter((task) => task.id !== taskId)
+        .map((task) => ({
+          ...task,
+          dependencyIds: (task.dependencyIds || []).filter((id) => String(id) !== String(taskId)),
+        }))
     );
 
     if (editingTaskId === taskId) cancelEdit();
@@ -802,11 +892,20 @@ function App() {
 
   // Toggle completion
   const toggleTask = (taskId) => {
+    const targetTask = getTaskById(taskId);
+    if (!targetTask) return;
+    if (!targetTask.done) {
+      const blockedBy = (targetTask.dependencyIds || [])
+        .map((id) => getTaskById(id))
+        .filter((dependency) => dependency && !dependency.done);
+      if (blockedBy.length) {
+        window.alert(`Complete these prerequisite task(s) first: ${blockedBy.map((task) => task.title).join(', ')}`);
+        return;
+      }
+    }
     setTasks((currentTasks) =>
       currentTasks.map((task) =>
-        task.id === taskId
-          ? { ...task, done: !task.done }
-          : task
+        task.id === taskId ? { ...task, done: !task.done } : task
       )
     );
   };
@@ -1655,7 +1754,7 @@ function App() {
             >
               <div className="task-modal-header">
                 <div>
-                  <p className="task-modal-eyebrow">TASK DETAILS</p>
+                  <p className="task-modal-eyebrow">TASK DETAILS · VERSION 2.9</p>
                   <h2 id="task-modal-title">{viewingTask.title}</h2>
                 </div>
                 <button
@@ -1702,6 +1801,78 @@ function App() {
                     <strong>{viewingTask.done ? 'Completed' : 'In progress'}</strong>
                   </div>
                 </div>
+
+                <section className="task-relationships">
+                  <div className="task-relationship-heading">
+                    <div>
+                      <h3>Task dependencies</h3>
+                      <p>These tasks must be completed before this task can be marked complete.</p>
+                    </div>
+                    <span>{(viewingTask.dependencyIds || []).length}</span>
+                  </div>
+                  <div className="task-dependency-list">
+                    {(viewingTask.dependencyIds || []).length === 0 ? (
+                      <p className="task-relationship-empty">No prerequisite tasks added.</p>
+                    ) : (
+                      viewingTask.dependencyIds.map((dependencyId) => {
+                        const dependency = tasks.find((task) => String(task.id) === String(dependencyId));
+                        if (!dependency) return null;
+                        return (
+                          <div className="task-dependency-item" key={dependencyId}>
+                            <span className={dependency.done ? 'relationship-done' : 'relationship-pending'}>{dependency.done ? '✓' : '○'}</span>
+                            <span>{dependency.title}</span>
+                            <small>{dependency.done ? 'Completed' : 'Pending'}</small>
+                            <button type="button" onClick={() => removeDependency(dependency.id)} aria-label={`Remove ${dependency.title} dependency`}>×</button>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                  <div className="task-relationship-add">
+                    <select value={dependencyCandidateId} onChange={(event) => setDependencyCandidateId(event.target.value)}>
+                      <option value="">Choose a prerequisite task</option>
+                      {tasks.filter((task) =>
+                        String(task.id) !== String(viewingTask.id) &&
+                        !(viewingTask.dependencyIds || []).some((id) => String(id) === String(task.id))
+                      ).map((task) => (
+                        <option key={task.id} value={task.id} disabled={task.done}>{task.title}{task.done ? ' (completed)' : ''}</option>
+                      ))}
+                    </select>
+                    <button type="button" onClick={addDependency} disabled={!dependencyCandidateId}>Add dependency</button>
+                  </div>
+                </section>
+
+                <section className="task-relationships">
+                  <div className="task-relationship-heading">
+                    <div>
+                      <h3>Subtasks</h3>
+                      <p>Break this task into smaller steps and track each one.</p>
+                    </div>
+                    <span>{(viewingTask.subtasks || []).filter((item) => item.done).length}/{(viewingTask.subtasks || []).length}</span>
+                  </div>
+                  <div className="subtask-progress-track">
+                    <span style={{ width: `${(viewingTask.subtasks || []).length ? ((viewingTask.subtasks || []).filter((item) => item.done).length / viewingTask.subtasks.length) * 100 : 0}%` }} />
+                  </div>
+                  <div className="subtask-list">
+                    {(viewingTask.subtasks || []).length === 0 ? (
+                      <p className="task-relationship-empty">No subtasks yet. Add the first step below.</p>
+                    ) : (
+                      viewingTask.subtasks.map((subtask) => (
+                        <div className={`subtask-item ${subtask.done ? 'is-done' : ''}`} key={subtask.id}>
+                          <label>
+                            <input type="checkbox" checked={subtask.done} onChange={() => toggleSubtask(subtask.id)} />
+                            <span>{subtask.title}</span>
+                          </label>
+                          <button type="button" onClick={() => deleteSubtask(subtask.id)} aria-label={`Delete subtask ${subtask.title}`}>×</button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  <form className="subtask-add-form" onSubmit={addSubtask}>
+                    <input value={newSubtaskTitle} onChange={(event) => setNewSubtaskTitle(event.target.value)} placeholder="Add a subtask..." maxLength={100} aria-label="New subtask title" />
+                    <button type="submit" disabled={!newSubtaskTitle.trim()}>Add subtask</button>
+                  </form>
+                </section>
               </div>
 
               <div className="task-modal-actions">
