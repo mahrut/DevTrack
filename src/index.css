@@ -2190,3 +2190,31 @@ body.task-modal-open {
 .calendar-agenda-task .priority-badge { flex: 0 0 auto; font-size: 9px; }
 @media (max-width: 900px) { .calendar-layout { grid-template-columns: 1fr; } }
 @media (max-width: 560px) { .calendar-panel, .calendar-agenda-panel { padding: 13px; } .calendar-grid { gap: 3px; } .calendar-day, .calendar-day-empty { min-height: 46px; } .calendar-weekdays span { font-size: 9px; } .calendar-day > span { font-size: 11px; } .calendar-section .section-heading { align-items: flex-start; } }
+/* Version 2.8: calendar task creation and rescheduling */
+.calendar-agenda-actions { display: flex; align-items: center; gap: 10px; }
+.calendar-add-task-button, .calendar-reschedule-button { border: 1px solid #cbd2ff; border-radius: 8px; background: #f1f3ff; color: #4d5fc9; cursor: pointer; font: inherit; font-size: 11px; font-weight: 800; }
+.calendar-add-task-button { padding: 8px 11px; white-space: nowrap; }
+.calendar-reschedule-button { flex: 0 0 auto; padding: 7px 9px; }
+.calendar-add-task-button:hover, .calendar-reschedule-button:hover { background: #e5e9ff; border-color: #8794ef; }
+.calendar-agenda-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.calendar-agenda-row .calendar-agenda-task { flex: 1; min-width: 0; }
+.calendar-task-modal-backdrop { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(15, 23, 42, .58); backdrop-filter: blur(4px); }
+.calendar-task-modal { width: min(100%, 510px); max-height: min(90vh, 760px); overflow-y: auto; border: 1px solid var(--border, #e4e7ec); border-radius: 18px; background: var(--card, #fff); color: var(--text, #344054); box-shadow: 0 24px 70px rgba(0,0,0,.24); }
+.calendar-task-modal-header { display: flex; justify-content: space-between; gap: 16px; padding: 24px 24px 18px; border-bottom: 1px solid var(--border, #eaecf0); }
+.calendar-task-modal-header p { margin: 0 0 7px; color: #6675df; font-size: 10px; font-weight: 900; letter-spacing: 1.5px; }
+.calendar-task-modal-header h2 { margin: 0; color: var(--heading, #1d2939); font-size: 21px; }
+.calendar-task-modal-header span { display: block; margin-top: 7px; color: var(--muted, #667085); font-size: 12px; line-height: 1.5; }
+.calendar-task-modal-close { align-self: flex-start; width: 32px; height: 32px; border: 1px solid var(--border, #e4e7ec); border-radius: 8px; background: var(--surface, #fff); color: var(--text, #344054); cursor: pointer; font-size: 22px; line-height: 1; }
+.calendar-task-form { display: grid; gap: 16px; padding: 22px 24px 24px; }
+.calendar-task-form label { display: grid; gap: 7px; color: var(--heading, #344054); font-size: 12px; font-weight: 800; }
+.calendar-task-form label span { display: inline; color: var(--muted, #667085); font-weight: 500; }
+.calendar-task-form input, .calendar-task-form textarea, .calendar-task-form select { width: 100%; min-width: 0; box-sizing: border-box; padding: 11px 12px; border: 1px solid var(--border, #d0d5dd); border-radius: 8px; outline: none; background: var(--surface, #fff); color: var(--text, #344054); font: inherit; font-size: 13px; }
+.calendar-task-form input:focus, .calendar-task-form textarea:focus, .calendar-task-form select:focus { border-color: #7c8cf8; box-shadow: 0 0 0 3px rgba(89,107,216,.12); }
+.calendar-task-form textarea { resize: vertical; }
+.calendar-task-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.calendar-task-form-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 5px; }
+.calendar-task-cancel, .calendar-task-save { padding: 10px 15px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 12px; font-weight: 800; }
+.calendar-task-cancel { border: 1px solid var(--border, #d0d5dd); background: var(--surface, #fff); color: var(--text, #344054); }
+.calendar-task-save { border: 1px solid #596bd8; background: #596bd8; color: #fff; }
+.calendar-task-save:hover { background: #4859c5; }
+@media (max-width: 560px) { .calendar-agenda-actions { align-items: flex-end; flex-direction: column; gap: 7px; } .calendar-agenda-row { align-items: stretch; flex-direction: column; } .calendar-reschedule-button { align-self: flex-end; } .calendar-task-modal-header, .calendar-task-form { padding-left: 17px; padding-right: 17px; } .calendar-task-form-grid { grid-template-columns: 1fr; } }

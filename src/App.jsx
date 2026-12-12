@@ -318,6 +318,15 @@ function App() {
     return new Date(today.getFullYear(), today.getMonth(), 1);
   });
   const [selectedCalendarDate, setSelectedCalendarDate] = useState(getTodayString);
+  // Version 2.8: create tasks from the calendar and reschedule existing tasks.
+  const [isCalendarTaskModalOpen, setIsCalendarTaskModalOpen] = useState(false);
+  const [calendarTaskMode, setCalendarTaskMode] = useState('create');
+  const [calendarTaskId, setCalendarTaskId] = useState(null);
+  const [calendarTaskTitle, setCalendarTaskTitle] = useState('');
+  const [calendarTaskDescription, setCalendarTaskDescription] = useState('');
+  const [calendarTaskCategory, setCalendarTaskCategory] = useState('Development');
+  const [calendarTaskPriority, setCalendarTaskPriority] = useState('Medium');
+  const [calendarTaskDueDate, setCalendarTaskDueDate] = useState(getTodayString);
 
   useEffect(() => {
     try {
@@ -422,6 +431,58 @@ function App() {
     const today = new Date();
     setCalendarMonth(new Date(today.getFullYear(), today.getMonth(), 1));
     setSelectedCalendarDate(getTodayString());
+  };
+
+  const openCalendarCreateTask = () => {
+    setCalendarTaskMode('create');
+    setCalendarTaskId(null);
+    setCalendarTaskTitle('');
+    setCalendarTaskDescription('');
+    setCalendarTaskCategory('Development');
+    setCalendarTaskPriority('Medium');
+    setCalendarTaskDueDate(selectedCalendarDate || getTodayString());
+    setIsCalendarTaskModalOpen(true);
+  };
+
+  const openCalendarReschedule = (task) => {
+    setCalendarTaskMode('reschedule');
+    setCalendarTaskId(task.id);
+    setCalendarTaskTitle(task.title);
+    setCalendarTaskDescription(task.description || '');
+    setCalendarTaskCategory(task.category || 'Development');
+    setCalendarTaskPriority(task.priority || 'Medium');
+    setCalendarTaskDueDate(task.dueDate || selectedCalendarDate || getTodayString());
+    setIsCalendarTaskModalOpen(true);
+  };
+
+  const closeCalendarTaskModal = () => setIsCalendarTaskModalOpen(false);
+
+  const saveCalendarTask = (event) => {
+    event.preventDefault();
+    const trimmedTitle = calendarTaskTitle.trim();
+    if (!trimmedTitle || !calendarTaskDueDate) return;
+
+    if (calendarTaskMode === 'reschedule') {
+      setTasks((currentTasks) => currentTasks.map((task) =>
+        task.id === calendarTaskId ? { ...task, dueDate: calendarTaskDueDate } : task
+      ));
+    } else {
+      const newTask = {
+        id: Date.now(),
+        title: trimmedTitle,
+        description: calendarTaskDescription.trim(),
+        category: calendarTaskCategory,
+        priority: calendarTaskPriority,
+        dueDate: calendarTaskDueDate,
+        done: false,
+      };
+      setTasks((currentTasks) => [...currentTasks, newTask]);
+    }
+
+    setSelectedCalendarDate(calendarTaskDueDate);
+    const [year, month] = calendarTaskDueDate.split('-').map(Number);
+    setCalendarMonth(new Date(year, month - 1, 1));
+    closeCalendarTaskModal();
   };
 
   const closeTaskDetails = () => setViewingTaskId(null);
@@ -838,7 +899,7 @@ function App() {
 
         <div className="sidebar-footer">
           <p>Stay focused. Keep building.</p>
-          <span>DevTrack v2.7</span>
+          <span>DevTrack v2.8</span>
         </div>
       </aside>
 
@@ -1133,7 +1194,10 @@ function App() {
                   <p>DAILY AGENDA</p>
                   <h3>{selectedDateLabel}</h3>
                 </div>
-                <span>{selectedDateTasks.length} task{selectedDateTasks.length === 1 ? '' : 's'}</span>
+                <div className="calendar-agenda-actions">
+                  <span>{selectedDateTasks.length} task{selectedDateTasks.length === 1 ? '' : 's'}</span>
+                  <button type="button" className="calendar-add-task-button" onClick={openCalendarCreateTask}>+ Add task</button>
+                </div>
               </div>
               {selectedDateTasks.length === 0 ? (
                 <div className="calendar-agenda-empty">
@@ -1144,14 +1208,17 @@ function App() {
               ) : (
                 <div className="calendar-agenda-list">
                   {selectedDateTasks.map((task) => (
-                    <button type="button" className={`calendar-agenda-task ${task.done ? 'is-complete' : ''}`} key={task.id} onClick={() => setViewingTaskId(task.id)}>
-                      <span className="calendar-agenda-task-status">{task.done ? '✓' : '○'}</span>
-                      <span className="calendar-agenda-task-copy">
-                        <strong>{task.title}</strong>
-                        <small>{task.category} · {task.priority} priority</small>
-                      </span>
-                      <span className={`priority-badge priority-${task.priority.toLowerCase()}`}>{task.priority}</span>
-                    </button>
+                    <div className="calendar-agenda-row" key={task.id}>
+                      <button type="button" className={`calendar-agenda-task ${task.done ? 'is-complete' : ''}`} onClick={() => setViewingTaskId(task.id)}>
+                        <span className="calendar-agenda-task-status">{task.done ? '✓' : '○'}</span>
+                        <span className="calendar-agenda-task-copy">
+                          <strong>{task.title}</strong>
+                          <small>{task.category} · {task.priority} priority</small>
+                        </span>
+                        <span className={`priority-badge priority-${task.priority.toLowerCase()}`}>{task.priority}</span>
+                      </button>
+                      <button type="button" className="calendar-reschedule-button" onClick={() => openCalendarReschedule(task)} aria-label={`Reschedule ${task.title}`}>Reschedule</button>
+                    </div>
                   ))}
                 </div>
               )}
@@ -1750,6 +1817,53 @@ function App() {
         )}
 
         {/* Version 2.6: Task reminders and notifications */}
+        {isCalendarTaskModalOpen && (
+          <div className="calendar-task-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeCalendarTaskModal(); }}>
+            <section className="calendar-task-modal" role="dialog" aria-modal="true" aria-labelledby="calendar-task-modal-title">
+              <div className="calendar-task-modal-header">
+                <div>
+                  <p>DEVTRACK CALENDAR</p>
+                  <h2 id="calendar-task-modal-title">{calendarTaskMode === 'create' ? 'Create a scheduled task' : 'Reschedule task'}</h2>
+                  <span>{calendarTaskMode === 'create' ? 'Add a task directly to your selected day.' : `Choose a new deadline for “${calendarTaskTitle}”.`}</span>
+                </div>
+                <button type="button" className="calendar-task-modal-close" onClick={closeCalendarTaskModal} aria-label="Close dialog">×</button>
+              </div>
+
+              <form className="calendar-task-form" onSubmit={saveCalendarTask}>
+                {calendarTaskMode === 'create' && (
+                  <>
+                    <label>Task title
+                      <input type="text" value={calendarTaskTitle} onChange={(event) => setCalendarTaskTitle(event.target.value)} placeholder="What needs to be done?" required autoFocus maxLength={100} />
+                    </label>
+                    <label>Description <span>(optional)</span>
+                      <textarea value={calendarTaskDescription} onChange={(event) => setCalendarTaskDescription(event.target.value)} placeholder="Add a few details..." rows={3} maxLength={500} />
+                    </label>
+                    <div className="calendar-task-form-grid">
+                      <label>Category
+                        <select value={calendarTaskCategory} onChange={(event) => setCalendarTaskCategory(event.target.value)}>
+                          {CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}
+                        </select>
+                      </label>
+                      <label>Priority
+                        <select value={calendarTaskPriority} onChange={(event) => setCalendarTaskPriority(event.target.value)}>
+                          {PRIORITIES.map((priority) => <option key={priority} value={priority}>{priority}</option>)}
+                        </select>
+                      </label>
+                    </div>
+                  </>
+                )}
+                <label>{calendarTaskMode === 'create' ? 'Due date' : 'New due date'}
+                  <input type="date" value={calendarTaskDueDate} onChange={(event) => setCalendarTaskDueDate(event.target.value)} required />
+                </label>
+                <div className="calendar-task-form-actions">
+                  <button type="button" className="calendar-task-cancel" onClick={closeCalendarTaskModal}>Cancel</button>
+                  <button type="submit" className="calendar-task-save">{calendarTaskMode === 'create' ? 'Create task' : 'Save new date'}</button>
+                </div>
+              </form>
+            </section>
+          </div>
+        )}
+
         {isNotificationModalOpen && (
           <div
             className="notifications-modal-backdrop"
@@ -1911,7 +2025,7 @@ function App() {
 
         <footer className="app-footer">
           <p>DevTrack — Build consistently. Improve every day.</p>
-          <span>Version 2.7</span>
+          <span>Version 2.8</span>
         </footer>
       </main>
     </div>
